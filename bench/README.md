@@ -16,7 +16,8 @@ Results go to `bench/out/`. To measure another build: `node bench/measure.mjs lo
 | First visit: something on screen | 1.9 s | 1.2 s | 0.6 s | `cold.fcp` |
 | First visit: jama'ahs on the map | 2.3 s | 1.6 s | 1.2 s | `cold.pins` |
 | Download, before map images | 238 KB | 150 KB | 125–149 KB | `cold.appKB` |
-| Repeat visit: something on screen | 0.8 s | 0.4 s | 0.15 s | `warm.fcp` |
+| First visit: first piece of map | 4.5 s | – | 3.6 s | `cold.tile` |
+| Repeat visit: something on screen | 0.6–0.8 s | 0.4 s | 0.1–0.15 s | `warm.fcp` |
 | Repeat visit with no signal | Doesn't open | Opens | Opens | `offlineRepeatVisit` |
 | Moving the map, 100 pins | 57 fps | No slower | 60 fps | `pan.fps` |
 | Moving the map, 300 pins | 43 fps | At least 55 fps | 60 fps | `pan.fps` |
@@ -27,4 +28,6 @@ Full results are in [`results/`](results/).
 
 - `appKB` stops counting 0.7 s after the page is ready, so it varies with how much background downloading has started by then. `totalKB` is everything for the visit apart from map images: 168 KB after Phase 1. It wasn't recorded for the "before" build.
 - Part of the 300-pin improvement comes from grouping crowded pins, so fewer are drawn (`pinsOnMap`).
+- Map images are the size of real ones of central London, about the largest anywhere. Quieter places load faster.
+- `DARK=1` measures dark mode, where the map is recoloured. It was as smooth as light mode.
 - These are for comparing builds. Real phones will differ.

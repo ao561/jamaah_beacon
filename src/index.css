@@ -59,9 +59,9 @@ body {
   background: #1e293b;
 }
 
-/* OSM has no dark tiles, so recolour them (lib/tiles.ts). Only the tile layer: markers keep their real colours. */
+/* Turns light map images dark, keeping street names readable (lib/tiles.ts). Only the tile layer: markers keep their real colours. */
 .dark .recolour-in-dark {
-  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.5);
+  filter: invert(0.9) hue-rotate(180deg) brightness(1.15) contrast(1.05) saturate(0.6);
 }
 
 .dark .leaflet-control-zoom a,

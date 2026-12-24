@@ -44,8 +44,8 @@ export function start(dist, port) {
     files.set(p, f);
     return f;
   };
-  // About 20 KB, a typical 512 px street tile; noise so it can't be compressed away.
-  const tile = (() => {
+  // Noise pads each image to the size of a real one of central London, so it can't be compressed away.
+  const image = (kb) => {
     const w = 512,
       raw = Buffer.alloc((w + 1) * w, 230);
     for (let i = 0; i < 20000; i++) raw[(i * 13) % raw.length] = i % 7 ? 230 : 200;
@@ -65,7 +65,10 @@ export function start(dist, port) {
     ih.writeUInt32BE(w, 0);
     ih.writeUInt32BE(w, 4);
     ih[8] = 8;
-    const pad = crypto.randomBytes(18000).toString('latin1').replace(/\0/g, 'a');
+    const pad = crypto
+      .randomBytes(kb * 1024)
+      .toString('latin1')
+      .replace(/\0/g, 'a');
     return Buffer.concat([
       Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
       ch('IHDR', ih),
@@ -73,7 +76,8 @@ export function start(dist, port) {
       ch('IDAT', zlib.deflateSync(raw)),
       ch('IEND', Buffer.alloc(0)),
     ]);
-  })();
+  };
+  const images = { sharp: image(72), standard: image(27), backup: image(113) };
   const N = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
   const rows = () =>
     Array.from({ length: state.beacons }, (_, i) => ({
@@ -119,7 +123,7 @@ export function start(dist, port) {
     }
     if (p.startsWith('/tiles')) {
       r.writeHead(200, { ...cors, 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' });
-      return r.end(tile);
+      return r.end(images[p.startsWith('/tiles/backup') ? 'backup' : p.includes('@2x') ? 'sharp' : 'standard']);
     }
     let f;
     const name = p === '/' ? 'index.html' : p.slice(1);

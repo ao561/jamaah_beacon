@@ -8,37 +8,37 @@
    "fcp": {
     "median": 572,
     "min": 564,
-    "max": 604
+    "max": 600
    },
    "lcp": {
-    "median": 1932,
-    "min": 1924,
-    "max": 1944
+    "median": 3600,
+    "min": 3592,
+    "max": 3612
    },
    "header": {
-    "median": 1143,
-    "min": 1138,
-    "max": 1151
+    "median": 1140,
+    "min": 1137,
+    "max": 1157
    },
    "tile": {
-    "median": 1924,
-    "min": 1915,
-    "max": 1934
+    "median": 3588,
+    "min": 3580,
+    "max": 3604
    },
    "pins": {
-    "median": 1175,
+    "median": 1173,
     "min": 1168,
-    "max": 1184
+    "max": 1190
    },
    "long": {
-    "median": 49,
+    "median": 47,
     "min": 43,
-    "max": 51
+    "max": 49
    },
    "longest": {
     "median": 96,
     "min": 93,
-    "max": 99
+    "max": 97
    },
    "appKB": {
     "median": 125,
@@ -46,14 +46,14 @@
     "max": 125
    },
    "reqs": {
-    "median": 15,
-    "min": 15,
-    "max": 15
+    "median": 14,
+    "min": 14,
+    "max": 14
    },
    "mapImages": {
-    "median": 7,
-    "min": 7,
-    "max": 7
+    "median": 6,
+    "min": 6,
+    "max": 6
    },
    "totalKB": {
     "median": 168,
@@ -64,39 +64,39 @@
   },
   "warm": {
    "fcp": {
-    "median": 144,
-    "min": 140,
+    "median": 80,
+    "min": 80,
     "max": 152
    },
    "lcp": {
-    "median": 316,
+    "median": 312,
     "min": 308,
-    "max": 320
+    "max": 316
    },
    "header": {
-    "median": 234,
-    "min": 231,
-    "max": 242
+    "median": 235,
+    "min": 233,
+    "max": 246
    },
    "tile": {
-    "median": 292,
-    "min": 288,
-    "max": 300
+    "median": 293,
+    "min": 291,
+    "max": 303
    },
    "pins": {
-    "median": 234,
-    "min": 231,
-    "max": 242
+    "median": 235,
+    "min": 233,
+    "max": 246
    },
    "long": {
-    "median": 82,
-    "min": 81,
-    "max": 91
+    "median": 48,
+    "min": 44,
+    "max": 90
    },
    "longest": {
-    "median": 95,
+    "median": 96,
     "min": 94,
-    "max": 104
+    "max": 102
    },
    "appKB": {
     "median": 7,

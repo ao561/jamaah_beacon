@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { start } from './server.mjs';
 const [what, dist = 'dist', out = `bench/out/${what}.json`] = process.argv.slice(2);
-if (!['load', 'smooth'].includes(what)) throw new Error('Usage: node bench/measure.mjs load|smooth [build folder] [results file]');
+if (!['load', 'smooth'].includes(what))
+  throw new Error('Usage: node bench/measure.mjs load|smooth [build folder] [results file]');
 fs.mkdirSync(path.dirname(out), { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
@@ -70,7 +71,12 @@ async function page(ctx, { welcomed }) {
   await Promise.all([c('Page.enable'), c('Network.enable'), c('Runtime.enable')]);
   await c('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await c('Emulation.setCPUThrottlingRate', { rate: 4 });
-  await c('Page.addScriptToEvaluateOnNewDocument', { source: (welcomed ? "localStorage.setItem('welcomed','1');" : '') + PROBE });
+  await c('Page.addScriptToEvaluateOnNewDocument', {
+    source:
+      (welcomed ? "localStorage.setItem('welcomed','1');" : '') +
+      (process.env.DARK ? "localStorage.setItem('theme','dark');" : '') +
+      PROBE,
+  });
   return {
     c,
     s,

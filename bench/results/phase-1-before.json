@@ -1,41 +1,44 @@
 {
  "load": {
+  "warmRequests": [
+   "/"
+  ],
   "offlineRepeatVisit": "does not open: net::ERR_INTERNET_DISCONNECTED",
   "cold": {
    "fcp": {
-    "median": 1936,
-    "min": 1936,
-    "max": 1980
+    "median": 1948,
+    "min": 1928,
+    "max": 1968
    },
    "lcp": {
-    "median": 2568,
-    "min": 2560,
-    "max": 2584
+    "median": 4524,
+    "min": 4508,
+    "max": 4528
    },
    "header": {
-    "median": 1897,
-    "min": 1894,
-    "max": 1903
+    "median": 1907,
+    "min": 1887,
+    "max": 1911
    },
    "tile": {
-    "median": 2529,
-    "min": 2521,
-    "max": 2538
+    "median": 4488,
+    "min": 4466,
+    "max": 4490
    },
    "pins": {
-    "median": 2260,
-    "min": 2258,
-    "max": 2266
+    "median": 2272,
+    "min": 2250,
+    "max": 2273
    },
    "long": {
-    "median": 271,
-    "min": 265,
-    "max": 276
+    "median": 275,
+    "min": 261,
+    "max": 278
    },
    "longest": {
-    "median": 231,
-    "min": 225,
-    "max": 233
+    "median": 230,
+    "min": 224,
+    "max": 231
    },
    "appKB": {
     "median": 238,
@@ -47,53 +50,73 @@
     "min": 12,
     "max": 12
    },
+   "mapImages": {
+    "median": 4,
+    "min": 4,
+    "max": 4
+   },
+   "totalKB": {
+    "median": 236,
+    "min": 236,
+    "max": 236
+   },
    "errors": []
   },
   "warm": {
    "fcp": {
-    "median": 776,
-    "min": 772,
-    "max": 796
+    "median": 608,
+    "min": 592,
+    "max": 612
    },
    "lcp": {
-    "median": 808,
-    "min": 792,
-    "max": 824
+    "median": 636,
+    "min": 612,
+    "max": 640
    },
    "header": {
-    "median": 738,
-    "min": 732,
-    "max": 754
+    "median": 568,
+    "min": 555,
+    "max": 574
    },
    "tile": {
-    "median": 783,
-    "min": 778,
-    "max": 799
+    "median": 614,
+    "min": 597,
+    "max": 619
    },
    "pins": {
-    "median": 958,
-    "min": 945,
-    "max": 971
+    "median": 779,
+    "min": 764,
+    "max": 789
    },
    "long": {
-    "median": 277,
-    "min": 268,
-    "max": 284
+    "median": 272,
+    "min": 257,
+    "max": 275
    },
    "longest": {
-    "median": 235,
-    "min": 228,
-    "max": 240
+    "median": 231,
+    "min": 213,
+    "max": 234
    },
    "appKB": {
-    "median": 9,
-    "min": 9,
-    "max": 9
+    "median": 7,
+    "min": 7,
+    "max": 7
    },
    "reqs": {
     "median": 12,
     "min": 12,
     "max": 12
+   },
+   "mapImages": {
+    "median": 4,
+    "min": 4,
+    "max": 4
+   },
+   "totalKB": {
+    "median": 7,
+    "min": 7,
+    "max": 7
    },
    "errors": []
   }

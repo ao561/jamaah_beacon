@@ -7,7 +7,7 @@ export interface TileSource {
   attribution: string;
   tileSize: number;
   zoomOffset: number;
-  /** OSM has no dark tiles, so they're recoloured with a CSS filter in dark mode. */
+  /** In dark mode, recolour the light images with a CSS filter. */
   recolourInDark: boolean;
 }
 
@@ -16,19 +16,31 @@ export const FAILURES_BEFORE_SWITCHING = 4;
 
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors';
 
+/**
+ * Double-resolution images look sharper on phones but are nearly three times the size, so they're
+ * skipped on slow connections and with data saver on. Safari doesn't say, so iPhones always get them.
+ */
+export function canAffordSharp(connection?: { saveData?: boolean; effectiveType?: string }): boolean {
+  return !connection?.saveData && !/^(slow-2g|2g|3g)$/.test(connection?.effectiveType ?? '');
+}
+
+// Decided once per visit: changing it would download the whole map again.
+const SHARP = canAffordSharp((globalThis.navigator as Navigator & { connection?: object })?.connection);
+
 /** Where to get map images, best first. The others are for when it fails. */
-export function tileSources(dark: boolean): TileSource[] {
+export function tileSources(dark: boolean, sharp = SHARP): TileSource[] {
   const cartoKey = import.meta.env.VITE_CARTO_KEY?.trim();
   const maptilerKey = import.meta.env.VITE_MAPTILER_KEY?.trim();
   const sources: TileSource[] = [];
   if (cartoKey) {
     sources.push({
-      // {r} asks for double-resolution images on sharp screens. They count as one request either way.
-      url: `https://basemaps.cartocdn.com/rastertiles/${dark ? 'dark_all' : 'voyager'}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(cartoKey)}`,
+      // {r} asks for double-resolution images on screens that can show them. One request either way.
+      url: `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}${sharp ? '{r}' : ''}.png?key=${encodeURIComponent(cartoKey)}`,
       attribution: `${OSM_ATTRIBUTION}, &copy; <a href="https://carto.com/attribution/" target="_blank">CARTO</a>`,
       tileSize: 256,
       zoomOffset: 0,
-      recolourInDark: false,
+      // CARTO's own dark style has nearly black street names.
+      recolourInDark: true,
     });
   }
   if (maptilerKey) {

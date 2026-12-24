@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { tileSources } from './tiles';
+import { canAffordSharp, tileSources } from './tiles';
 
 const hosts = (dark = false) => tileSources(dark).map((s) => new URL(s.url).hostname);
 const keys = (carto: string, maptiler: string) => {
@@ -29,4 +29,20 @@ describe('tileSources', () => {
       expect(maptiler.attribution).toMatch(/MapTiler.*OpenStreetMap/);
     }
   });
+
+  it("uses the same CARTO images in both themes, so switching doesn't download the map again", () => {
+    keys('abc', '');
+    expect(tileSources(true)).toEqual(tileSources(false));
+  });
+});
+
+it('skips the bigger map images on slow connections and with data saver on', () => {
+  vi.stubEnv('VITE_CARTO_KEY', 'abc');
+  expect(tileSources(false, true)[0].url).toContain('{y}{r}.png');
+  expect(tileSources(false, false)[0].url).toContain('{y}.png');
+
+  expect(canAffordSharp(undefined)).toBe(true);
+  expect(canAffordSharp({ effectiveType: '4g' })).toBe(true);
+  expect(canAffordSharp({ effectiveType: '3g' })).toBe(false);
+  expect(canAffordSharp({ effectiveType: '4g', saveData: true })).toBe(false);
 });
