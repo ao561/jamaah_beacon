@@ -43,7 +43,7 @@ import { saveLastView } from './lib/lastSeen';
 import type { Mosque } from './lib/mosques';
 import { nearby, nearbyOrigin } from './lib/nearby';
 import { qiblaBearing } from './lib/qibla';
-import { dismissPushNudge, joinPushTrial, pushInTrial, pushNudgeDismissed, pushOffered, pushStored } from './lib/pushState';
+import { dismissPushNudge, joinPushTrial, pushInTrial, pushOffered, pushStored, pushWorthSuggesting } from './lib/pushState';
 import type { ReportReason } from './lib/reports';
 import { shareBeacon, syncBeaconUrl } from './lib/share';
 import { coveredMap, DETAILS_CARD_QUERY, PANEL_QUERY, sheetHeights, visibleCentreOffset, type SheetPosition } from './lib/sheet';
@@ -140,7 +140,7 @@ export default function App() {
   /** After joining or hosting: keep notifications in step, or offer them, or else the home screen. */
   const afterCommitting = (role: 'host' | 'attendee') => {
     if (pushOffered() && pushStored()) void syncPush(true);
-    else if (pushOffered() && !pushNudgeDismissed()) setPushNudge(role);
+    else if (pushWorthSuggesting()) setPushNudge(role);
     else maybeNudgeInstall();
   };
   const maybeNudgeInstall = () => {
