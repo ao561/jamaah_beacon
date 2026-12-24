@@ -13,6 +13,7 @@ import { lastView, startArea, startView } from './early';
 import { useAuth } from './hooks/useAuth';
 import { isPendingId, useBeacons } from './hooks/useBeacons';
 import { useEvent } from './hooks/useEvent';
+import { useExtras } from './hooks/useExtras';
 import { useGeolocation } from './hooks/useGeolocation';
 import { useMedia } from './hooks/useMedia';
 import { useNowAt } from './hooks/useNow';
@@ -39,6 +40,7 @@ import {
 } from './lib/install';
 import { getRegularHosts, membershipFor } from './lib/memberships';
 import { saveLastView } from './lib/lastSeen';
+import type { Mosque } from './lib/mosques';
 import { nearby, nearbyOrigin } from './lib/nearby';
 import { qiblaBearing } from './lib/qibla';
 import type { ReportReason } from './lib/reports';
@@ -57,6 +59,7 @@ const HostForm = lazyPart(() => import('./components/HostForm').then((m) => m.Ho
 const InstallNudge = lazyPart(() => import('./components/InstallNudge').then((m) => m.InstallNudge));
 const MyJamaahsSheet = lazyPart(() => import('./components/MyJamaahsSheet').then((m) => m.MyJamaahsSheet));
 const HelpSheet = lazyPart(() => import('./components/HelpSheet').then((m) => m.HelpSheet));
+const PrayerTimesSheet = lazyPart(() => import('./components/PrayerTimesSheet').then((m) => m.PrayerTimesSheet));
 const SearchSheet = lazyPart(() => import('./components/SearchSheet').then((m) => m.SearchSheet));
 const Welcome = lazyPart(() => import('./components/Welcome').then((m) => m.Welcome));
 
@@ -102,6 +105,8 @@ const errorMessage = (err: unknown) =>
 export default function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** The mosque that's open. Never at the same time as a jama'ah. */
+  const [mosque, setMosque] = useState<Mosque | null>(null);
 
   const notify = useCallback((tone: ToastMessage['tone'], text: string) => setToast({ id: Date.now(), tone, text }), []);
   const dismissToast = useCallback(() => setToast(null), []);
@@ -134,7 +139,7 @@ export default function App() {
 
   const geo = useGeolocation(locationAllowed);
   const auth = useAuth();
-  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | 'filters' | 'search' | null>(null);
+  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | 'filters' | 'search' | 'times' | null>(null);
   const theme = useTheme();
   const online = useOnline();
   const panelLayout = useMedia(PANEL_QUERY);
@@ -145,6 +150,8 @@ export default function App() {
   const positionBefore = useRef<SheetPosition>('half');
   const positionRef = useRef(position);
   positionRef.current = position;
+  const detailsOpen = useRef(false);
+  detailsOpen.current = selectedId !== null || mosque !== null;
   const [centre, setCentre] = useState<Coords>(startView.centre);
   const [area, setArea] = useState(startArea);
   /** Set while the form is editing an existing beacon rather than creating one. */
@@ -226,6 +233,7 @@ export default function App() {
   const visible = useMemo(() => (when === 'later' ? later : matching.filter((b) => !isLater(b, now))), [when, later, matching, now]);
   // Looked up in `live` (not `visible`) so changing the filters doesn't close an open drawer.
   const selected = live.find((b) => b.id === selectedId) ?? null;
+  const showingDetails = selected !== null || mosque !== null;
   const selectedCoords = selected && qiblaFor === selected.id ? selected : null;
   const qiblaFrom = useMemo<Coords | null>(
     () => (selectedCoords ? [selectedCoords.latitude, selectedCoords.longitude] : null),
@@ -234,7 +242,9 @@ export default function App() {
   const { from: origin, elsewhere } = useMemo(() => nearbyOrigin(place?.coords ?? userLocation, centre), [place, userLocation, centre]);
   const near = useMemo(() => nearby(visible, origin, filters.radiusKm), [visible, origin, filters.radiusKm]);
   const laterCount = useMemo(() => nearby(later, origin, filters.radiusKm).beacons.length, [later, origin, filters.radiusKm]);
-  const heights = useMemo(() => sheetHeights(viewport.height, viewport.rem, selected !== null && !panelLayout), [viewport, selected, panelLayout]);
+  const heights = useMemo(() => sheetHeights(viewport.height, viewport.rem, showingDetails && !panelLayout), [viewport, showingDetails, panelLayout]);
+
+  const extras = useExtras(loadState !== 'loading');
 
   /** From the middle of the map to the middle of the part that isn't behind anything, in pixels. */
   const visibleOffset = useEvent((size: { x: number; y: number }) => {
@@ -245,7 +255,7 @@ export default function App() {
       viewport: viewport.height,
       rem: viewport.rem,
       panel: panelLayout,
-      detailsCard: detailsCardLayout && selected !== null && mode === 'browse',
+      detailsCard: detailsCardLayout && showingDetails && mode === 'browse',
       sheet,
     });
     return visibleCentreOffset(size.x, size.y, covered);
@@ -331,10 +341,9 @@ export default function App() {
       setPanel(null);
       // So it's still there, on the map and in the list, once its details are closed.
       setWhen(isLater(beacon, Date.now()) ? 'later' : 'soon');
-      setSelectedId((current) => {
-        if (current === null) positionBefore.current = positionRef.current;
-        return beacon.id;
-      });
+      if (!detailsOpen.current) positionBefore.current = positionRef.current;
+      setMosque(null);
+      setSelectedId(beacon.id);
       setPosition('half');
       if (!map) return;
       const zoom = Math.max(map.getZoom(), 16);
@@ -347,6 +356,25 @@ export default function App() {
     },
     [map, centreBeside],
   );
+
+  const focusMosque = useCallback(
+    (picked: Mosque) => {
+      setPanel(null);
+      if (!detailsOpen.current) positionBefore.current = positionRef.current;
+      setSelectedId(null);
+      setMosque(picked);
+      setPosition('half');
+      if (!map) return;
+      const zoom = Math.max(map.getZoom(), 16);
+      afterPaint(() => map.flyTo(centreBeside(map, picked.coords, zoom), zoom, { duration: 0.5 }));
+    },
+    [map, centreBeside],
+  );
+  /** Whatever's open closes to make way for something else. */
+  const closeOpen = () => {
+    setSelectedId(null);
+    setMosque(null);
+  };
 
   const toggleQibla = (beacon: Beacon) => {
     const showing = qiblaFor === beacon.id;
@@ -382,16 +410,16 @@ export default function App() {
   }, [selectedId]);
 
   const closeDetails = useEvent(() => {
-    const id = selectedId;
-    setSelectedId(null);
-    if (!id) return;
+    const row = selectedId ? `[data-beacon="${selectedId}"]` : mosque && `[data-mosque="${mosque.id}"]`;
+    if (!row) return;
+    closeOpen();
     setPosition(positionBefore.current);
     // Back to its row, for keyboards and screen readers.
-    afterPaint(() => document.querySelector<HTMLElement>(`[data-beacon="${id}"]`)?.focus({ preventScroll: true }));
+    afterPaint(() => document.querySelector<HTMLElement>(row)?.focus({ preventScroll: true }));
   });
 
   const changePosition = (next: SheetPosition) => {
-    if (next === 'full' && !selectedId) beaconApi.track('list_open');
+    if (next === 'full' && !showingDetails) beaconApi.track('list_open');
     setPosition(next);
   };
 
@@ -410,7 +438,7 @@ export default function App() {
 
   const pickPlace = (picked: Place) => {
     setPanel(null);
-    setSelectedId(null);
+    closeOpen();
     setPlace(picked);
     // It may still be about to jump to the first GPS fix.
     centredOnUser.current = true;
@@ -430,7 +458,7 @@ export default function App() {
     } else if (userLocation) {
       map?.flyTo(centreBeside(map, userLocation, 16), 16, { duration: 0.6 });
     } else {
-      setSelectedId(null);
+      closeOpen();
       setMode('set-location');
     }
   };
@@ -448,7 +476,7 @@ export default function App() {
 
   const openCreate = () => {
     setPanel(null);
-    setSelectedId(null);
+    closeOpen();
     setSubmitError(null);
     if (editingId) {
       // Leaving an edit: start the create form from scratch.
@@ -621,8 +649,8 @@ export default function App() {
   const closePanel = useCallback(() => setPanel(null), []);
 
   // Panels replace whatever sheet is open (the host form keeps its state, just hidden).
-  const openPanel = (next: 'account' | 'help' | 'search') => {
-    setSelectedId(null);
+  const openPanel = (next: 'account' | 'help' | 'search' | 'times') => {
+    closeOpen();
     if (mode !== 'browse') setMode('browse');
     setPanel(next);
   };
@@ -636,7 +664,7 @@ export default function App() {
     focusBeacon(beacon);
   };
 
-  const showLocationBanner = mode === 'browse' && !selected && !welcomeOpen && (locationOff || !locationAllowed) && !manualLocation && !place && !locationBannerDismissed;
+  const showLocationBanner = mode === 'browse' && !showingDetails && !welcomeOpen && (locationOff || !locationAllowed) && !manualLocation && !place && !locationBannerDismissed;
   const status = ((): ListStatus | null => {
     if (!online) return 'offline';
     if (loadState === 'error') return 'error';
@@ -646,11 +674,11 @@ export default function App() {
   })();
   const locateLabel = userLocation ? 'Centre on my location' : 'Set my location';
   // Before the list on phones and narrow tablets, beside the map where there's room.
-  const detailsInSheet = selected !== null && !detailsCardLayout;
+  const detailsInSheet = showingDetails && !detailsCardLayout;
   // Fully open, the sheet simply covers the map's buttons.
   const bottomInset = mode === 'browse' && position !== 'full' ? sheetHeightCss(position, heights) : '0px';
 
-  const details = selected && mode === 'browse' && (
+  const beaconDetails = selected && mode === 'browse' && (
     <BeaconDetails
       card={detailsCardLayout}
       beacon={selected}
@@ -674,6 +702,27 @@ export default function App() {
       onClose={closeDetails}
     />
   );
+  const details =
+    mosque && extras && mode === 'browse' ? (
+      <extras.MosqueDetails mosque={mosque} card={detailsCardLayout} userLocation={userLocation} onClose={closeDetails} />
+    ) : (
+      beaconDetails
+    );
+  const tapMosque = useEvent((tapped: Mosque) => {
+    if (mode === 'browse') focusMosque(tapped);
+    // Placing a pin: they mean the spot, not the mosque's details.
+    else handleMapClick(tapped.coords);
+  });
+  const layers = useMemo(
+    () =>
+      extras && (
+        <>
+          <extras.MosqueMarkers selected={mosque} onSelect={tapMosque} />
+          {qiblaFrom && <extras.QiblaLine from={qiblaFrom} />}
+        </>
+      ),
+    [extras, mosque, tapMosque, qiblaFrom],
+  );
 
   // While a jama'ah is being edited, its draft pin stands in for it.
   const onMap = useMemo(() => {
@@ -696,7 +745,6 @@ export default function App() {
           userAccuracy={geo.coords ? geo.accuracy : null}
           draftLocation={mode === 'create' || mode === 'adjust-pin' ? (draft?.coords ?? null) : null}
           draftLabel={draftLabel}
-          qiblaFrom={qiblaFrom}
           onReady={handleReady}
           onSelect={focusBeacon}
           onMapClick={handleMapClick}
@@ -704,8 +752,10 @@ export default function App() {
           onDraftMove={handleDraftMove}
           dark={theme.pref === 'dark'}
           bottomInset={bottomInset}
-          zoomButtons={panelLayout || (!selected && panel === null)}
-        />
+          zoomButtons={panelLayout || (!showingDetails && panel === null)}
+        >
+          {layers}
+        </MapView>
       </main>
 
       <TopBar
@@ -713,6 +763,7 @@ export default function App() {
         theme={theme.pref}
         onToggleTheme={theme.toggle}
         onHelp={openHelp}
+        onTimes={() => openPanel('times')}
         onSearch={MAPTILER_KEY ? () => openPanel('search') : undefined}
         account={accountsAvailable ? { signedIn: auth.userId !== null, onOpen: openAccount } : undefined}
       />
@@ -778,6 +829,17 @@ export default function App() {
             selectedId={selectedId}
             roleFor={roleFor}
             onSelect={focusBeacon}
+            after={
+              extras && (
+                <extras.AroundHere
+                  from={origin}
+                  measured={!elsewhere && (place !== null || userLocation !== null)}
+                  quiet={near.beacons.length === 0}
+                  onOpenMosque={focusMosque}
+                  onOpenTimes={() => openPanel('times')}
+                />
+              )
+            }
           />
         </div>
         {!detailsCardLayout && details}
@@ -828,7 +890,7 @@ export default function App() {
         />
       )}
 
-      {installNudgeOpen && mode === 'browse' && !selected && <InstallNudge onDismiss={closeInstallNudge} />}
+      {installNudgeOpen && mode === 'browse' && !showingDetails && <InstallNudge onDismiss={closeInstallNudge} />}
 
       {accountOpened && (
         <AccountSheet
@@ -851,6 +913,13 @@ export default function App() {
 
       {panel === 'filters' && <FilterSheet filters={filters} onChange={setFilters} count={near.beacons.length} onClose={closePanel} />}
       {panel === 'search' && <SearchSheet near={centre} offline={!online} onPick={pickPlace} onClose={closePanel} />}
+      {panel === 'times' && (
+        <PrayerTimesSheet
+          coords={origin}
+          where={place && !elsewhere ? place.name : userLocation && !elsewhere ? 'where you are' : 'the middle of the map'}
+          onClose={closePanel}
+        />
+      )}
       {panel === 'help' && <HelpSheet onClose={closePanel} />}
       {welcomeOpen && <Welcome onDone={finishWelcome} />}
 

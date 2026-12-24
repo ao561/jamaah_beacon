@@ -11,6 +11,7 @@ import {
   type PrayerSettings,
 } from '../lib/prayerSettings';
 import { timetable } from '../lib/prayerTimes';
+import { dayName } from '../lib/time';
 import type { Coords } from '../lib/types';
 import { INPUT } from './ui';
 
@@ -18,15 +19,14 @@ interface Props {
   settings: PrayerSettings;
   /** Whether these settings were saved for this area (vs. the default). */
   saved: boolean;
-  coords: Coords;
-  date: Date;
+  /** Shows that day's times there too, for screens that don't already. */
+  preview?: { coords: Coords; date: Date };
   onChange: (settings: PrayerSettings) => void;
   onReset: () => void;
   onDone: () => void;
 }
 
-export function PrayerSettingsPanel({ settings, saved, coords, date, onChange, onReset, onDone }: Props) {
-  const times = timetable(coords, date, settings);
+export function PrayerSettingsPanel({ settings, saved, preview, onChange, onReset, onDone }: Props) {
   const ownHighLatitudeRule = usesOwnHighLatitudeRule(settings.method);
 
   return (
@@ -34,7 +34,7 @@ export function PrayerSettingsPanel({ settings, saved, coords, date, onChange, o
       <div>
         <p className="font-semibold">Prayer time calculation</p>
         <p className="text-sm text-muted">
-          Match the timetable your community follows. Changes are saved on this device for the area around this pin
+          Match the timetable your community follows. Changes are saved on this device for this area
           (about {AREA_RADIUS_KM} km).
         </p>
         <p className="mt-1.5 flex items-center flex-wrap justify-between gap-x-2 text-sm">
@@ -88,10 +88,11 @@ export function PrayerSettingsPanel({ settings, saved, coords, date, onChange, o
         ))}
       </Select>
 
+      {preview && (
       <div>
-        <p className="mb-1.5 text-sm font-semibold">Today at this pin</p>
+        <p className="mb-1.5 text-sm font-semibold">{dayName(preview.date) === 'today' ? 'Today' : 'Tomorrow'} at this pin</p>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-[0.875rem] bg-sand p-3 text-sm">
-          {times.map(({ name, time, wide }) => (
+          {timetable(preview.coords, preview.date, settings).map(({ name, time, wide }) => (
             <div key={name} className={`flex justify-between gap-2 ${wide ? 'col-span-2' : ''}`}>
               <dt className="text-muted">{name}</dt>
               <dd className="font-medium">{time}</dd>
@@ -99,6 +100,7 @@ export function PrayerSettingsPanel({ settings, saved, coords, date, onChange, o
           ))}
         </dl>
       </div>
+      )}
 
       <button
         type="button"

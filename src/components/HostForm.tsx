@@ -341,8 +341,7 @@ export function HostForm({
                     <PrayerSettingsPanel
                       settings={prayerSettings}
                       saved={settingsSaved}
-                      coords={coords}
-                      date={preview ?? new Date(now)}
+                      preview={{ coords, date: preview ?? new Date(now) }}
                       onChange={changePrayerSettings}
                       onReset={resetToDefault}
                       onDone={() => setSettingsOpen(false)}

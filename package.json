@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "TZ=Europe/London vitest run",
-    "bench": "node bench/measure.mjs load && node bench/measure.mjs smooth"
+    "bench": "node bench/measure.mjs load && node bench/measure.mjs smooth",
+    "mosques": "node scripts/mosques.mjs"
   },
   "dependencies": {
     "@photostructure/tz-lookup": "^11.7.0",

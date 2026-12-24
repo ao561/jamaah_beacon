@@ -121,6 +121,51 @@ export function nextTimeFor(coords: Coords, salah: SalahName, now: Date, setting
 export const jumuahComing = (coords: Coords, now: Date, settings: PrayerSettings): boolean =>
   timingWarning(coords, 'Jumuah', addMinutes(now, AFTER_START_MINUTES), settings) === null || nextTimeFor(coords, 'Jumuah', now, settings) !== null;
 
+export interface DayPrayer {
+  /** 'Sunrise' isn't a prayer, but it's when Fajr ends. */
+  name: SalahName | 'Sunrise';
+  at: Date;
+}
+
+export const prayerLabel = (name: DayPrayer['name']) => (name === 'Sunrise' ? name : SALAH_LABELS[name]);
+
+/** One day's times in order, or null where they can't be calculated (the far north in summer). */
+export function prayersOn(coords: Coords, date: Date, settings: PrayerSettings): { times: DayPrayer[]; asrHanafi: Date | null } | null {
+  const t = dayTimes(coords, date, settings);
+  const times: DayPrayer[] = [
+    { name: 'Fajr', at: t.fajr },
+    { name: 'Sunrise', at: t.sunrise },
+    { name: isFriday(date) ? 'Jumuah' : 'Dhuhr', at: t.dhuhr },
+    { name: 'Asr', at: t.asrStart },
+    { name: 'Maghrib', at: t.maghrib },
+    { name: 'Isha', at: t.isha },
+  ];
+  if (times.some(({ at }) => Number.isNaN(at.getTime()))) return null;
+  return { times, asrHanafi: settings.asr === 'either' ? t.asrHanafi : null };
+}
+
+export interface PrayerNow {
+  /** The prayer whose time it is, or null between sunrise and Dhuhr. */
+  current: DayPrayer | null;
+  /** Sunrise, while it's Fajr. When the others end differs between schools, so nothing is claimed about them. */
+  sunrise: Date | null;
+  next: DayPrayer;
+}
+
+export function prayerNow(coords: Coords, now: Date, settings: PrayerSettings): PrayerNow | null {
+  const days = [-1, 0, 1].map((offset) => {
+    const day = new Date(now);
+    day.setDate(day.getDate() + offset);
+    return prayersOn(coords, day, settings);
+  });
+  if (days.some((day) => day === null)) return null;
+  const all = days.flatMap((day) => day!.times);
+  const upcoming = all.findIndex(({ at }) => at > now);
+  const latest = all[upcoming - 1];
+  const next = all.slice(upcoming).find(({ name }) => name !== 'Sunrise')!;
+  return { current: latest.name === 'Sunrise' ? null : latest, sunrise: all[upcoming].name === 'Sunrise' ? all[upcoming].at : null, next };
+}
+
 /** Today's full timetable, so users can compare against their mosque's. */
 export function timetable(
   coords: Coords,

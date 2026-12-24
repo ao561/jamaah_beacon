@@ -108,12 +108,15 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       input: { index: resolve(root, 'index.html'), early: resolve(root, 'src/early.ts') },
       output: {
+        // Otherwise the icon library's index brings every icon the app uses into the first download.
+        onlyExplicitManualChunks: true,
         manualChunks: (id) => {
           // What the first screen is built on. It changes rarely, so it stays cached across deploys.
-          if (/node_modules\/(react|react-dom|scheduler|leaflet|react-leaflet|@react-leaflet)\//.test(id)) return 'vendor';
+          if (/commonjsHelpers|node_modules\/(react|react-dom|scheduler|leaflet|react-leaflet|@react-leaflet)\//.test(id)) return 'vendor';
           // Small things several sheets share: together, because each extra file has a cost.
           // (Nothing here may import data code, or `early` would have to wait for it.)
-          if (/src\/components\/(BottomSheet|ui)\.|lucide-react\/.*\/(badge-check|map-pin|repeat|users)\./.test(id)) return 'shared';
+          if (/src\/(components\/(BottomSheet|ui)|hooks\/(useEvent|useSwipeAway)|lib\/sheet)\./.test(id)) return 'shared';
+          if (/lucide-react\/(?!.*\/icons\/)|lucide-react\/.*\/(badge-check|chevron-left|chevron-right|map-pin|navigation|repeat|triangle-alert|users|x)\./.test(id)) return 'shared';
           // Named so that the service worker can tell them apart.
           if (/node_modules\/@supabase\/auth-js\//.test(id)) return 'auth';
           return undefined;

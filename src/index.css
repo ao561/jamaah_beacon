@@ -411,6 +411,42 @@ body {
   }
 }
 
+/* Mosques: small, round and quiet, so they're never mistaken for a jama'ah. */
+.mosque-icon {
+  display: grid;
+  place-items: center;
+}
+
+.mosque-dot {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--link);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--link);
+  box-shadow: 0 1px 4px rgb(40 30 10 / 0.25);
+}
+
+.mosque-dot > svg {
+  width: 17px;
+  height: 17px;
+}
+
+.mosque-dot.selected {
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--card);
+  background: var(--ink);
+  color: var(--card);
+}
+
+.mosque-dot.selected > svg {
+  width: 23px;
+  height: 23px;
+}
+
 .user-dot {
   width: 18px;
   height: 18px;

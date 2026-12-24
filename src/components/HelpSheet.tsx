@@ -37,6 +37,15 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ol>
+        <section aria-labelledby="mosques-help-title">
+          <h3 id="mosques-help-title" className="font-semibold">
+            Mosques and prayer times
+          </h3>
+          <p className="mt-0.5 text-sm text-muted">
+            Square markers on the map are mosques. Tap one for directions, and its website if we have it. "Prayer times" in the menu are calculated for
+            your area, so follow your mosque's own timetable where it differs.
+          </p>
+        </section>
         {installWorthOffering() && (
           <section aria-labelledby="install-title">
             <h3 id="install-title" className="mb-2 font-semibold">

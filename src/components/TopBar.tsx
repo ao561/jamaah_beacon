@@ -1,4 +1,4 @@
-import { CircleHelp, Menu, Moon, Search, Sun, UserRound, X } from 'lucide-react';
+import { CircleHelp, Clock, Menu, Moon, Search, Sun, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ThemePref } from '../lib/theme';
 import { Logo } from './Logo';
@@ -8,6 +8,7 @@ interface Props {
   theme: ThemePref;
   onToggleTheme: () => void;
   onHelp: () => void;
+  onTimes: () => void;
   /** Omitted when there's nothing to search with. */
   onSearch?: () => void;
   /** Omitted when accounts aren't available (demo mode). */
@@ -18,7 +19,7 @@ const FLOATING = 'pointer-events-auto rounded-full bg-card shadow-float md:shado
 const ROUND = `${FLOATING} grid size-12 shrink-0 place-items-center text-ink md:border md:border-line`;
 
 /** The app's name, and one menu for help, theme and account. Sits at the top of the panel on wide screens. */
-export function TopBar({ demo, theme, onToggleTheme, onHelp, onSearch, account }: Props) {
+export function TopBar({ demo, theme, onToggleTheme, onHelp, onTimes, onSearch, account }: Props) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -77,6 +78,9 @@ export function TopBar({ demo, theme, onToggleTheme, onHelp, onSearch, account }
                   {account.signedIn ? 'Your account' : 'Sign in (optional)'}
                 </MenuItem>
               )}
+              <MenuItem icon={<Clock className="size-5" />} onClick={choose(onTimes)}>
+                Prayer times
+              </MenuItem>
               <MenuItem icon={theme === 'dark' ? <Sun className="size-5" /> : <Moon className="size-5" />} onClick={choose(onToggleTheme)}>
                 {theme === 'dark' ? 'Light mode' : 'Dark mode'}
               </MenuItem>

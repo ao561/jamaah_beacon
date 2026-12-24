@@ -35,6 +35,19 @@ The redesign has to stay within the Phase 1 targets.
 | Repeat visit: something on screen | 0.4 s | 0.1–0.15 s | 0.14 s |
 | Moving the map, 300 pins | At least 55 fps | 60 fps | 60 fps |
 
+## Phase 3b results (24 December 2026)
+
+With mosques and prayer times. The mosque list (about 50 KB) loads after the first jama'ahs, so it only shows in the whole visit.
+
+| Measure | Target | After Phase 3b |
+| --- | --- | --- |
+| First visit: something on screen | 1.2 s | 0.6 s |
+| First visit: jama'ahs on the map | 1.6 s | 1.1 s |
+| Download, before map images | 150 KB | 149 KB |
+| Whole first visit, before map images | – | 250 KB |
+| Repeat visit: something on screen | 0.4 s | 0.08 s |
+| Moving the map, 300 pins | At least 55 fps | 60 fps |
+
 Full results are in [`results/`](results/).
 
 ## Reading them

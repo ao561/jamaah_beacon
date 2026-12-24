@@ -7,7 +7,6 @@ import type { Membership } from '../lib/memberships';
 import { formatRoughWait, getStage, minutesUntil, type Stage } from '../lib/stage';
 import { dayName, formatAgo, formatClock, formatDays } from '../lib/time';
 import type { Beacon, Coords } from '../lib/types';
-import { Logo } from './Logo';
 import { Segments } from './Segments';
 
 /** What starts in the next 2 hours, or everything after that. */
@@ -48,11 +47,13 @@ interface Props {
   selectedId: string | null;
   roleFor: (beacon: Beacon) => Membership | undefined;
   onSelect: (beacon: Beacon) => void;
+  /** Shown after the jama'ahs, once they've loaded. */
+  after: ReactNode;
 }
 
 export function NearbyList(props: Props) {
   const { beacons, radiusKm, elsewhere, place, onClearPlace, when, onWhenChange, laterCount, status, updatedAt, onRetry } = props;
-  const { filterCount, onOpenFilters, onClearFilters, measureFrom, selectedId, roleFor, onSelect } = props;
+  const { filterCount, onOpenFilters, onClearFilters, measureFrom, selectedId, roleFor, onSelect, after } = props;
   const now = useNow(15_000);
   const [sort, setSort] = useState<Sort>('soonest');
   const [shown, setShown] = useState(PAGE);
@@ -171,6 +172,7 @@ export function NearbyList(props: Props) {
           </section>
         ))}
         {rows.length > shown && <More key={shown} onMore={() => setShown((n) => n + PAGE * 2)} />}
+        {status !== 'loading' && rows.length <= shown && after}
       </div>
     </>
   );
@@ -293,8 +295,7 @@ function Empty({ radiusKm, when, laterCount, filtered, onClearFilters, onLater }
   const offerLater = when === 'soon' && laterCount > 0;
   return (
     <div className="flex flex-col items-center px-6 pt-3 text-center">
-      <Logo className="size-12 opacity-90" />
-      <p className="mt-3 font-semibold">
+      <p className="font-semibold">
         {filtered ? 'Nothing matches your filters' : "No jama'ahs"} within {radiusKm}&nbsp;km {when === 'soon' ? 'in the next 2 hours' : 'later on'}
       </p>
       {offerLater && action(`See ${laterCount} later`, onLater)}

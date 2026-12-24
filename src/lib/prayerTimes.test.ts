@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeWindow, jumuahComing, nextTimeFor, suggestSalah, timingWarning } from './prayerTimes';
+import { describeWindow, jumuahComing, nextTimeFor, prayerNow, prayersOn, suggestSalah, timingWarning } from './prayerTimes';
 import { DEFAULT_PRAYER_SETTINGS, type PrayerSettings } from './prayerSettings';
 import type { Coords } from './types';
 
@@ -50,6 +50,39 @@ describe('nextTimeFor', () => {
     expect(jumuahComing(LONDON, thursday('09:00'), settings)).toBe(false); // over 24 hours away
     expect(jumuahComing(LONDON, friday('12:30'), settings)).toBe(true);
     expect(jumuahComing(LONDON, friday('18:00'), settings)).toBe(false);
+  });
+});
+
+describe('prayerNow', () => {
+  const names = (now: Date) => {
+    const p = prayerNow(LONDON, now, settings)!;
+    return [p.current?.name ?? null, p.next.name];
+  };
+
+  it.each([
+    ['03:00', 'Isha', 'Fajr'], // still last night's
+    ['06:30', 'Fajr', 'Dhuhr'],
+    ['09:00', null, 'Dhuhr'],
+    ['12:30', 'Dhuhr', 'Asr'],
+    ['15:00', 'Asr', 'Maghrib'],
+    ['23:00', 'Isha', 'Fajr'],
+  ])('at %s on a Thursday it is %s, then %s', (time, current, next) => {
+    expect(names(thursday(time))).toEqual([current, next]);
+  });
+
+  it("calls Friday's Dhuhr Jumu'ah", () => {
+    expect(names(friday('09:00'))).toEqual([null, 'Jumuah']);
+  });
+
+  it('says when Fajr ends, and leaves the others open', () => {
+    expect(prayerNow(LONDON, thursday('06:30'), settings)!.sunrise!.toISOString()).toMatch(/T07:2/);
+    expect(prayerNow(LONDON, thursday('12:30'), settings)!.sunrise).toBeNull();
+    expect(prayerNow(LONDON, thursday('23:00'), settings)!.next.at.toISOString()).toMatch(/^2026-11-20T05:/);
+  });
+
+  it("says so where there's no sunset to go by", () => {
+    expect(prayersOn([78.2, 15.6], new Date('2026-06-21T12:00:00Z'), settings)).toBeNull();
+    expect(prayerNow([78.2, 15.6], new Date('2026-06-21T12:00:00Z'), settings)).toBeNull();
   });
 });
 

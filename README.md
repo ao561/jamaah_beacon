@@ -17,6 +17,8 @@ Drop a time-limited beacon where you're about to pray, and Muslims nearby can se
 - **Map or list.** Browse nearby beacons on the map, or as a list sorted by soonest or nearest.
 - **Now or later.** See what's on in the next 2 hours, or switch to the rest of the next 24.
 - **Search and filters.** Look around another place, or filter by prayer, sisters' space, wudu, verified hosts and distance.
+- **Mosques.** Permanent mosques across the UK are on the map too, each with directions and its website where there is one. When no jama'ahs are on nearby, the app suggests the closest ones.
+- **Daily prayer times.** See the current prayer, the next one and a countdown, calculated for where you are.
 - **Share links.** Send a beacon to friends on WhatsApp or anywhere else. The preview shows the prayer, place, time and how many are going, and the link opens straight to it.
 - **Hosts stay in control.** Edit details, push the time back if you're running late, add a photo of the entrance, or cancel.
 - **Community moderation.** Anyone can report a fake or inappropriate beacon. After a few reports it disappears for everyone.

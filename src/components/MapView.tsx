@@ -1,12 +1,11 @@
-import { divIcon, latLng, latLngBounds, point, type Map as LeafletMap, type Marker as LeafletMarker } from 'leaflet';
-import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AttributionControl, Circle, MapContainer, Marker, Polyline, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
+import { latLng, latLngBounds, point, type Map as LeafletMap, type Marker as LeafletMarker } from 'leaflet';
+import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AttributionControl, Circle, MapContainer, Marker, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
 import { useNow } from '../hooks/useNow';
-import { cluster, NO_CLUSTER_ZOOM, type Cluster } from '../lib/cluster';
+import { cluster, DRAW_AHEAD, NO_CLUSTER_ZOOM, type Cluster } from '../lib/cluster';
 import { SALAH_LABELS } from '../lib/config';
 import type { MapView as View } from '../lib/lastSeen';
 import { beaconIcon, draftIcon, groupIcon, userIcon } from '../lib/markerIcons';
-import { destinationPoint, qiblaBearing } from '../lib/qibla';
 import { getStage, pinLabel, type Stage } from '../lib/stage';
 import { FAILURES_BEFORE_SWITCHING, tileSources } from '../lib/tiles';
 import type { Beacon, Coords } from '../lib/types';
@@ -22,8 +21,8 @@ interface Props {
   draftLocation: Coords | null;
   /** What the draft pin says, once there's something to say. */
   draftLabel: string | null;
-  /** Draw the qibla direction from this point. */
-  qiblaFrom: Coords | null;
+  /** More to draw, under the pins. Keep it the same element between renders. */
+  children: ReactNode;
   onReady: (map: LeafletMap | null) => void;
   onSelect: (beacon: Beacon) => void;
   onMapClick: (coords: Coords) => void;
@@ -33,33 +32,6 @@ interface Props {
   /** How much of the bottom is behind the sheet (a CSS length), to keep the map's buttons above it. */
   bottomInset: string;
   zoomButtons: boolean;
-}
-
-const QIBLA_LINE_PX = 150;
-
-/** A short line towards Makkah. Only the start of the great circle is straight on the map, so keep it short. */
-function QiblaLine({ from }: { from: Coords }) {
-  const map = useMap();
-  const [zoom, setZoom] = useState(map.getZoom());
-  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
-
-  const bearing = qiblaBearing(from);
-  // Web Mercator: metres per pixel at this latitude and zoom.
-  const metresPerPx = (156543.03392 * Math.cos((from[0] * Math.PI) / 180)) / 2 ** zoom;
-  const to = destinationPoint(from, bearing, QIBLA_LINE_PX * metresPerPx);
-  const arrow = divIcon({
-    className: 'beacon-icon',
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
-    html: `<div class="qibla-arrow" style="transform: rotate(${bearing}deg)"></div>`,
-  });
-
-  return (
-    <>
-      <Polyline positions={[from, to]} interactive={false} pathOptions={{ className: 'qibla-line', weight: 4, dashArray: '8 8', opacity: 0.9 }} />
-      <Marker position={to} icon={arrow} interactive={false} keyboard={false} />
-    </>
-  );
 }
 
 /** Set on the buttons themselves: on anything bigger, every pin would be restyled as the sheet moves. */
@@ -141,9 +113,6 @@ function GroupMarker({ group }: { group: Cluster<Placed> }) {
   );
 }
 
-/** How far past the screen's edges to draw pins, as a share of its size, so they're there while dragging. */
-const DRAW_AHEAD = 0.5;
-
 type BeaconMarkersProps = Pick<Props, 'beacons' | 'selectedId' | 'confirmId' | 'onSelect'>;
 
 /** Draws only the pins on or near the screen, grouping those that would overlap. */
@@ -196,7 +165,7 @@ export const MapView = memo(function MapView({
   userAccuracy,
   draftLocation,
   draftLabel,
-  qiblaFrom,
+  children,
   onReady,
   onSelect,
   onMapClick,
@@ -264,9 +233,8 @@ export const MapView = memo(function MapView({
         </>
       )}
 
+      {children}
       <BeaconMarkers beacons={beacons} selectedId={selectedId} confirmId={confirmId} onSelect={onSelect} />
-
-      {qiblaFrom && <QiblaLine from={qiblaFrom} />}
 
       {draftLocation && (
         <Marker

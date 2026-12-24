@@ -1,0 +1,252 @@
+{
+  "load": {
+    "warmRequests": [
+      "/sw.js"
+    ],
+    "offlineRepeatVisit": true,
+    "cold": {
+      "fcp": {
+        "median": 556,
+        "min": 552,
+        "max": 568
+      },
+      "lcp": {
+        "median": 3552,
+        "min": 3540,
+        "max": 3552
+      },
+      "header": {
+        "median": 1085,
+        "min": 1085,
+        "max": 1096
+      },
+      "tile": {
+        "median": 3544,
+        "min": 3534,
+        "max": 3546
+      },
+      "pins": {
+        "median": 1136,
+        "min": 1135,
+        "max": 1150
+      },
+      "long": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "longest": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "appKB": {
+        "median": 149,
+        "min": 149,
+        "max": 149
+      },
+      "reqs": {
+        "median": 15,
+        "min": 15,
+        "max": 15
+      },
+      "mapImages": {
+        "median": 6,
+        "min": 6,
+        "max": 6
+      },
+      "totalKB": {
+        "median": 250,
+        "min": 250,
+        "max": 250
+      },
+      "errors": []
+    },
+    "warm": {
+      "fcp": {
+        "median": 84,
+        "min": 56,
+        "max": 100
+      },
+      "lcp": {
+        "median": 212,
+        "min": 204,
+        "max": 228
+      },
+      "header": {
+        "median": 180,
+        "min": 173,
+        "max": 190
+      },
+      "tile": {
+        "median": 200,
+        "min": 193,
+        "max": 213
+      },
+      "pins": {
+        "median": 180,
+        "min": 173,
+        "max": 190
+      },
+      "long": {
+        "median": 31,
+        "min": 29,
+        "max": 33
+      },
+      "longest": {
+        "median": 81,
+        "min": 79,
+        "max": 83
+      },
+      "appKB": {
+        "median": 7,
+        "min": 7,
+        "max": 7
+      },
+      "reqs": {
+        "median": 29,
+        "min": 29,
+        "max": 29
+      },
+      "mapImages": {
+        "median": 12,
+        "min": 12,
+        "max": 12
+      },
+      "totalKB": {
+        "median": 7,
+        "min": 7,
+        "max": 7
+      },
+      "errors": []
+    }
+  },
+  "smooth": {
+    "5 beacons": {
+      "pinsOnMap": 3,
+      "idle": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "pan": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "panMovedPx": [
+        "translate3d(0px, -187px, 0px)",
+        "translate3d(185.99px, -236.997px, 0px)"
+      ],
+      "openDetails": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "detailsOpened": true,
+      "openList": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "scrollList": null,
+      "listRows": 8
+    },
+    "100 beacons": {
+      "pinsOnMap": 42,
+      "idle": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "pan": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "panMovedPx": [
+        "translate3d(0px, -186px, 0px)",
+        "translate3d(185px, -236px, 0px)"
+      ],
+      "openDetails": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "detailsOpened": true,
+      "openList": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "scrollList": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "listRows": 45
+    },
+    "300 beacons": {
+      "pinsOnMap": 60,
+      "idle": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "pan": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "panMovedPx": [
+        "translate3d(0px, -187px, 0px)",
+        "translate3d(186px, -237px, 0px)"
+      ],
+      "openDetails": {
+        "fps": 59,
+        "p95ms": 17,
+        "worstMs": 33,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "detailsOpened": true,
+      "openList": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "scrollList": {
+        "fps": 60,
+        "p95ms": 17,
+        "worstMs": 17,
+        "slowFramePct": 0,
+        "longestTask": 0
+      },
+      "listRows": 45
+    }
+  }
+}

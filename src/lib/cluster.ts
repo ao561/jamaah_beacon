@@ -18,6 +18,9 @@ const REACH_Y = 36;
 /** From here in, individual pins are always shown, so every beacon can be reached. */
 export const NO_CLUSTER_ZOOM = 17;
 
+/** How far past the screen's edges to draw pins, as a share of its size, so they're there while dragging. */
+export const DRAW_AHEAD = 0.5;
+
 /** Splits points into groups to draw as one marker, and the rest to draw as pins. */
 export function cluster<T extends Point>(points: T[], zoom: number): { groups: Cluster<T>[]; singles: T[] } {
   if (zoom >= NO_CLUSTER_ZOOM) return { groups: [], singles: points };
