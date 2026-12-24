@@ -76,6 +76,8 @@ The host can change one day (`update_prayer`) or that day and every one after (`
 
 **Following.** For regular jama'ahs, kept in the same way as saved places ([`follows.ts`](../src/lib/follows.ts), [`0013`](../supabase/migrations/0013_following.sql)), with its own consent. `followed_series` says what each one is doing now, and the phone compares that with what it last saw. If someone also agrees to be told, `save_push` stores which ones their phone follows (`private.push_series`, role `follower`). Followers aren't linked to each day: whoever follows the series and hasn't joined that day is its audience (`private.push_listeners`), so leaving a day puts them back. A change to the whole series is one message. The trigger on `regular_prayers` runs before its days are changed and marks the transaction (`beacon.series_changing`), so the days' own triggers stay quiet for followers.
 
+**Updates from hosts.** Up to 5 short messages per beacon, 2 minutes apart ([`0014`](../supabase/migrations/0014_host_updates.sql)). `send_update` refuses links, email addresses and phone numbers, and queues a notification for people who joined, not for followers. The words are read when a notification is sent, so one that's deleted or reported first never goes. Two devices' reports hide an update and stop that host sending more for that beacon. `prayers.updates_changed_at` tells open apps when to call `get_updates`, in the same way as `photo_updated_at`.
+
 **Reports.** The reporter stops seeing the beacon immediately. Once 3 different devices report it, `hidden_at` is set and it disappears for everyone.
 
 ## Features in detail

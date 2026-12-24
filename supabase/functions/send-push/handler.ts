@@ -70,7 +70,7 @@ export function createHandler(settings: Settings, send: typeof fetch = fetch) {
           // Anything less can wait until the phone is next picked up.
           urgency: 'high',
           // Replaces an older one still on its way. At most 32 characters, which is an id without its dashes.
-          topic: `${message.tag.endsWith('-joins') ? 'j' : ''}${m.prayer_id.replaceAll('-', '')}`.slice(0, 32),
+          topic: `${message.tag.endsWith('-joins') ? 'j' : ''}${(m.kind === 'update' ? m.details.update_id! : m.prayer_id).replaceAll('-', '')}`.slice(0, 32),
         },
         body: await encrypt(payload, m),
         redirect: 'manual',

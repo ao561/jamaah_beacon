@@ -113,3 +113,21 @@ describe('write, for people who follow', () => {
     expect(say(series({ from_time: '13:00' }, { hide_details: true }))).toBe('The time has changed | Open to see the details.');
   });
 });
+
+describe('write, for updates from hosts', () => {
+  const update = (more: Partial<Claimed> = {}) => row('update', { details: { update_id: 'u1' }, update: 'Use the side entrance', ...more });
+
+  it('quotes the host, under a title of ours', () => {
+    expect(say(update())).toBe('The host of Asr at 16:15 says | “Use the side entrance”');
+    expect(write(update(), NOW)?.tag).toBe('u1-update');
+  });
+
+  it("sends nothing once it's been deleted or reported, or the jama'ah is off", () => {
+    expect(say(update({ update: null }))).toBeNull();
+    expect(say(update({ beacon: null }))).toBeNull();
+  });
+
+  it('hides details', () => {
+    expect(say(update({ hide_details: true }))).toBe('An update from a host | Open to see the details.');
+  });
+});

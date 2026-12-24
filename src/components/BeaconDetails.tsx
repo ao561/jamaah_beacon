@@ -1,8 +1,9 @@
 import { BadgeCheck, Bookmark, Check, ChevronLeft, Flag, LoaderCircle, Navigation, Pencil, Repeat, Share2, WifiOff, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNow, useNowAt } from '../hooks/useNow';
-import { usePhoto } from '../hooks/usePhoto';
 import { useKept } from '../hooks/useKept';
+import { usePhoto } from '../hooks/usePhoto';
+import { useUpdates } from '../hooks/useUpdates';
 import { SALAH_LABELS, startLabel } from '../lib/config';
 import { formatCountdown, upcomingDays } from '../lib/countdown';
 import { distanceMeters, formatDistance, formatWalk, isWalkable, walkingDirectionsUrl } from '../lib/geo';
@@ -13,6 +14,7 @@ import { formatWait, getStage, minutesUntil } from '../lib/stage';
 import { dayName, formatAgo, formatClock, formatDays, getStatus, msUntil, statusMoments } from '../lib/time';
 import type { Beacon, Coords } from '../lib/types';
 import { FollowButton } from './FollowButton';
+import { SendUpdate, UpdatesList } from './HostUpdates';
 import { QiblaCard } from './QiblaCard';
 
 /** From here the wait is counted down in seconds. */
@@ -84,6 +86,7 @@ function Details({
   // A device token or the signed-in account; either way the server re-checks.
   const canManage = Boolean(membership?.token || membership?.viaAccount);
   const pending = Boolean(beacon.pending);
+  const updates = useUpdates(beacon);
   const repeating = beacon.repeat_days && beacon.repeat_days.length > 0 ? beacon.repeat_days : null;
 
   const tomorrow = dayName(beacon.iqamah_time, now) === 'tomorrow';
@@ -145,6 +148,8 @@ function Details({
             <Navigation className="size-4" aria-hidden /> Directions
           </a>
         </div>
+
+        <UpdatesList updates={updates} host={isHost && canManage ? { token: membership?.token ?? null } : null} offline={offline} />
 
         <ul className="flex flex-wrap gap-2 text-sm font-medium" aria-label="Good to know">
           {isHost && <Fact strong>You're hosting</Fact>}
@@ -238,6 +243,7 @@ function Details({
             >
               <Pencil className="size-4" aria-hidden /> Edit details
             </button>
+            {!ended && <SendUpdate prayerId={beacon.id} token={membership?.token ?? null} offline={offline} updates={updates} />}
             <SavePlaceButton beacon={beacon} />
             <ConfirmTextButton
               label={repeating ? `Cancel ${tomorrow ? 'tomorrow' : 'today'} only` : "Cancel this jama'ah"}

@@ -14,6 +14,8 @@ export interface PushSettings {
   reminder: (typeof REMINDER_MINUTES)[number] | null;
   changes: boolean;
   joins: boolean;
+  /** Words from the hosts of ones they've joined. Missing, in settings from before these, means yes. */
+  updates?: boolean;
   /** Local times, like "22:00", or null. */
   quiet: { from: string; to: string } | null;
   hideDetails: boolean;
@@ -108,6 +110,7 @@ async function save(secret: string, settings: PushSettings): Promise<void> {
       reminder_minutes: settings.reminder,
       changes: settings.changes,
       joins: settings.joins,
+      updates: settings.updates !== false,
       quiet_from: settings.quiet?.from ?? null,
       quiet_to: settings.quiet?.to ?? null,
       hide_details: settings.hideDetails,

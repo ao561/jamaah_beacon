@@ -27,6 +27,8 @@ export interface Prayer {
   repeat_days?: number[] | null;
   /** Null when there's no photo; changes whenever the photo does. */
   photo_updated_at?: string | null;
+  /** When the host's updates last changed (lib/updates.ts); null when there are none. */
+  updates_changed_at?: string | null;
   /** The signed-in host's display name, if they chose to show it. */
   host_name?: string | null;
   /** Created by a signed-in host (confirmed email or Google), not anonymously. */

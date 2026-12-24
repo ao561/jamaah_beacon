@@ -19,8 +19,8 @@ export interface SeriesFacts {
 /** A row from the database's claim_push. */
 export interface Claimed {
   id: number;
-  /** on: one they follow is on later. series, ended: about all of its days. */
-  kind: 'reminder' | 'changed' | 'cancelled' | 'joined' | 'on' | 'series' | 'ended';
+  /** on: one they follow is on later. series, ended: about all of its days. update: words from the host. */
+  kind: 'reminder' | 'changed' | 'cancelled' | 'joined' | 'on' | 'series' | 'ended' | 'update';
   /** For series and ended, the series. */
   prayer_id: string;
   details: Partial<BeaconFacts & SeriesFacts> & {
@@ -29,6 +29,7 @@ export interface Claimed {
     moved?: boolean;
     /** joined: how many there were when they were last told. */
     from_count?: number;
+    update_id?: string;
     /** cancelled, ended: taken down after reports. */
     reported?: boolean;
     /** cancelled: who this is for. */
@@ -42,6 +43,8 @@ export interface Claimed {
   hide_details: boolean;
   /** Null once it's gone. For series and ended, the next day that's been posted, if any. */
   beacon: (BeaconFacts & { id?: string; attendee_count: number }) | null;
+  /** What the host wrote. Null once it's been deleted or reported. */
+  update?: string | null;
   series?: (SeriesFacts & { timezone: string }) | null;
 }
 
@@ -84,7 +87,8 @@ export function write(m: Claimed, now = Date.now()): Message | null {
   const hidden = m.hide_details;
   const say = (title: string, body: string, discreet: string): Message => ({
     ...(hidden ? { title: discreet, body: 'Open to see the details.' } : { title, body }),
-    tag: m.kind === 'joined' ? `${m.prayer_id}-joins` : m.prayer_id,
+    // Each update is its own, so that it doesn't take a reminder's place.
+    tag: m.kind === 'joined' ? `${m.prayer_id}-joins` : m.kind === 'update' ? `${m.details.update_id}-update` : m.prayer_id,
   });
 
   switch (m.kind) {
@@ -101,6 +105,9 @@ export function write(m: Claimed, now = Date.now()): Message | null {
       if (retimed) return say(`${salah} is now at ${at}`, `It was ${was}. ${place}`, 'The time has changed');
       return say(`${salah} at ${at} has moved`, `It's now at ${place}`, 'The place has changed');
     }
+    case 'update':
+      // The title is always ours, so that nobody can pass their words off as the app's.
+      return m.update ? say(`The host of ${salah} at ${at} says`, `“${m.update}”`, 'An update from a host') : null;
     case 'on':
       return say(`${salah} at ${at}${at.includes(' ') ? '' : ' today'}`, `${place}. Are you coming?`, 'One you follow is on soon');
     case 'cancelled':

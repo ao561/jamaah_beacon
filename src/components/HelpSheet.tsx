@@ -15,7 +15,7 @@ const STEPS = [
   },
   {
     title: 'Or host your own',
-    body: "Pick the prayer and a time up to 24 hours ahead, mark the spot, and share the link with your group. It can repeat every week. If you'll host there again, save the place and pick it next time.",
+    body: "Pick the prayer and a time up to 24 hours ahead, mark the spot, and share the link with your group. It can repeat every week. If you'll host there again, save the place and pick it next time. You can also send short updates, like \"Use the side entrance\".",
   },
 ];
 
@@ -55,7 +55,7 @@ export function HelpSheet({ onClose, onTrial, notifications }: Props) {
               Notifications
             </h3>
             <p className="mt-0.5 text-sm text-muted">
-              Choose "Notifications" in the menu for a reminder before a jama'ah you've joined or host, and to hear if it changes. You can turn them off there
+              Choose "Notifications" in the menu for a reminder before a jama'ah you've joined or host, and to hear if it changes or the host sends an update. You can turn them off there
               at any time. On an iPhone, add the app to your home screen first.
             </p>
           </section>

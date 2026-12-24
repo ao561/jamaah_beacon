@@ -109,7 +109,7 @@ export function NotificationsSheet({ offline, onClose, notify }: Props) {
 
         {status === 'off' && (
           <>
-            <p>Get a reminder before a jama'ah you've joined or host, and hear if it changes or is cancelled.</p>
+            <p>Get a reminder before a jama'ah you've joined or host, and hear if it changes, is cancelled or the host sends an update.</p>
             <div className={CARD}>{hideDetails}</div>
             <div className="space-y-2 rounded-[1.125rem] bg-sand p-3.5 text-sm">
               <p className="font-semibold">What we'd store</p>
@@ -164,6 +164,7 @@ export function NotificationsSheet({ offline, onClose, notify }: Props) {
                 </select>
               </Row>
               <Switch checked={settings.changes} onChange={(changes) => change({ changes })} label="Changes and cancellations" />
+              <Switch checked={settings.updates !== false} onChange={(updates) => change({ updates })} label="Updates from hosts" />
               <Switch checked={settings.joins} onChange={(joins) => change({ joins })} label="People joining yours" />
             </div>
 
