@@ -21,7 +21,8 @@ const row = (i, h, x = {}) => ({
   attendee_count: 2,
   ...x,
 });
-const tomorrowH = 24 - new Date().getHours() + 6;
+// About 6 in the morning, or as late as can be posted if it's already early morning.
+const tomorrowH = Math.min(24 - new Date().getHours() + 6, 23.5);
 let rows = [
   row(1, 0.2, { sisters_friendly: true }),
   row(2, 0.6, { wudu_nearby: true }),
@@ -95,11 +96,11 @@ try {
     await t.shot(mode + '-soon.png');
     await click('Later');
     check('later list', (await names()) === '4,5,6', await names());
-    check(
-      'grouped by day',
-      (await t.ev("[...document.querySelectorAll('section h3:not(#mosques-title)')].map(e=>e.textContent).join()")) === 'today,tomorrow',
-      await t.ev("[...document.querySelectorAll('section h3:not(#mosques-title)')].map(e=>e.textContent).join()"),
-    );
+    const headings = await t.ev("[...document.querySelectorAll('section h3:not(#mosques-title)')].map(e=>e.textContent).join()");
+    // Late in the evening, none of them are today.
+    const today = new Date().getDate();
+    const days = new Set(rows.slice(3).map((r) => (new Date(r.iqamah_time).getDate() === today ? 'today' : 'tomorrow')));
+    check('grouped by day', headings === [...days].join(), headings);
     check('later pins', (await pins()) === 3, await pins());
     await t.shot(mode + '-later.png');
     check('nothing spills sideways', !(await over()));
