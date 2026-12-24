@@ -1,78 +1,106 @@
 # Jama'ah Beacon
 
-Find or host a congregational prayer within walking distance, right now.
+[![CI](https://github.com/ao561/jamaah_beacon/actions/workflows/ci.yml/badge.svg)](https://github.com/ao561/jamaah_beacon/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-1c6349)](LICENSE)
 
-**Use it at [jammah-beacon.vercel.app](https://jammah-beacon.vercel.app)**. It works in any phone or laptop browser, and you can add it to your home screen like an app.
+**Find or host a congregational prayer (jama'ah) within walking distance, right now.**
 
-Drop a time-limited beacon where you're about to pray, and Muslims nearby can see it on the map, get directions and count themselves in. No account needed.
+Muslims pray five times a day, ideally together, but away from a mosque it's hard to know who else nearby is about to pray. Drop a beacon where you're praying, and people around you can see it on the map, get directions and count themselves in. No account needed.
 
-## Features
+### [Open the app → jammah-beacon.vercel.app](https://jammah-beacon.vercel.app)
 
-- **Host or join in seconds.** Pick the prayer and time, and your beacon appears on everyone's map. Others tap it to see the countdown, directions and how many are coming, then add themselves with +1.
-- **Live.** New beacons, +1s, changes and cancellations show up on every phone within about a second.
-- **Prayer times built in.** The host form suggests the right prayer for the time and warns if it falls outside that prayer's window. It supports 12 calculation methods (Moonsighting Committee by default) and Hanafi or Shafi'i Asr, saved per area. On Fridays it offers Jumu'ah.
-- **Regular jama'ahs.** Running a weekly prayer at your office or campus? Set it to repeat, and a beacon appears automatically on the chosen days.
-- **Qibla direction.** Every beacon shows the qibla from that spot, with a line on the map. On phones it becomes a live compass that tells you when you're facing the qibla.
-- **Quick, even on weak signal.** It opens straight away on repeat visits, and offline it shows the last known beacons with when they were updated.
-- **Map or list.** Browse nearby beacons on the map, or as a list sorted by soonest or nearest.
-- **Now or later.** See what's on in the next 2 hours, or switch to the rest of the next 24.
-- **Search and filters.** Look around another place, or filter by prayer, sisters' space, wudu, verified hosts and distance.
-- **Mosques.** Permanent mosques across the UK are on the map too, each with directions and its website where there is one. When no jama'ahs are on nearby, the app suggests the closest ones.
-- **Daily prayer times.** See the current prayer, the next one and a countdown, calculated for where you are.
-- **Share links.** Send a beacon to friends on WhatsApp or anywhere else. The preview shows the prayer, place, time and how many are going, and the link opens straight to it.
-- **Hosts stay in control.** Edit details, push the time back if you're running late, add a photo of the entrance, or cancel.
-- **Community moderation.** Anyone can report a fake or inappropriate beacon. After a few reports it disappears for everyone.
-- **Optional accounts.** Sign in with Google to manage your beacons from any device and show a "Verified" badge.
-- **Light and dark mode.**
+![The map of central London with five jama'ahs on it, beside a list of them sorted by time](docs/images/desktop.jpg)
 
-## Privacy
+| Nearby | Details | Prayer times | Dark mode |
+| --- | --- | --- | --- |
+| ![Phone screen with a map above a list of nearby jama'ahs](docs/images/home.jpg) | ![A jama'ah's time, place, directions and an update from its host](docs/images/details.jpg) | ![Today's prayer times with a countdown to the next](docs/images/times.jpg) | ![The home screen in dark mode](docs/images/dark.jpg) |
 
-Which prayers someone attends can reveal their religion, so the app collects as little as possible:
+<sub>Shown with sample jama'ahs. Map © OpenStreetMap contributors, © CARTO.</sub>
 
-- **No account needed.** Without one, your phone just remembers which beacons you hosted or joined.
-- **Beacons are short-lived.** They leave the map shortly after the prayer starts and are deleted from the database about a day later.
-- **Your location stays on your device.** It's used to centre the map and show distances. The app's servers only see which wide area (at least 100 km across) the map is showing. The only exact location shared is the beacon pin a host chooses to drop.
-- **Accounts are optional.** If you sign in, only your display name is ever public. You can delete your account and everything linked to it at any time.
-- **Usage stats are anonymous.** They're daily totals only, with no IP addresses, device IDs or cookies.
+## What it does
 
-Full details are in the [privacy policy](https://jammah-beacon.vercel.app/privacy).
+- **Host in seconds.** The right prayer is suggested from the time and place, with a warning if the time falls outside its window. Post up to 24 hours ahead, or set it to repeat every week.
+- **Join with one tap.** New jama'ahs, changes and +1s reach every open phone within about a second.
+- **Get notified.** Reminders, changes and cancellations arrive as push notifications, sent within seconds and with quiet hours. Follow a regular jama'ah, or get short updates from the host such as "Use the side entrance".
+- **Useful when nothing's on.** It has about 1,400 UK mosques, daily prayer times using 12 calculation methods, place search, and a live qibla compass.
+- **Works on weak signal.** It opens instantly on repeat visits, and offline it shows the last known jama'ahs.
+- **Safe by design.** Reported jama'ahs and updates disappear, and contact details and links are refused in host updates.
 
-## Built with
+## Engineering highlights
 
-React 18, TypeScript, Vite, Tailwind CSS and Leaflet (OpenStreetMap) on the front end. The back end is Supabase (Postgres, Realtime and Auth), with prayer times from [adhan](https://github.com/batoulapps/adhan-js). It's hosted on Vercel.
+**Fast on a mid-range phone.** I set targets, wrote a [benchmark](bench/README.md) and held every release to it. Measured in Chrome with a 4× slower processor on a slow mobile connection:
 
-How it all fits together is explained in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+| | Before | After |
+| --- | --- | --- |
+| First visit: something on screen | 1.9 s | **0.6 s** |
+| First visit: jama'ahs on the map | 2.3 s | **1.3 s** |
+| First download, before map images | 238 KB | **149 KB** |
+| Moving a map with 300 pins | 43 fps | **60 fps** |
+| Opening with no signal | Didn't open | **Opens** |
 
-## Running it yourself
+**The rules live in the database.** The app has no server of its own, so nothing in the browser is trusted. Visitors can only read one table, and every change goes through a Postgres function that checks ownership, limits and content. Hosts prove who they are with a random token, stored only as a hash, so accounts stay optional.
+
+**Notifications without a push service.** Database triggers queue messages, and a scheduled job calls an Edge Function that encrypts and signs them itself (Web Push, RFC 8291 and VAPID). A fault there can never stop someone joining or cancelling.
+
+**Private by default.** Which prayers someone attends can reveal their religion. Your location stays on your device, jama'ahs are deleted about a day after they start, and anything that shows a habit needs separate consent. See the [privacy policy](https://jammah-beacon.vercel.app/privacy).
+
+**Tested where it matters.** Unit tests, about 300 checks of the real migrations in an in-memory Postgres, and about 430 browser checks, including automated accessibility scans in light and dark. [How the tests work](tests/README.md).
+
+**Free to run.** Everything fits within free tiers, with [the limits and what happens at each one](docs/ARCHITECTURE.md#free-tier-limits) written down.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph Phone
+    App["React app"]
+    SW["Service worker<br/>offline and notifications"]
+  end
+  subgraph Supabase
+    API["Postgres functions<br/>all the rules"]
+    RT["Realtime"]
+    Cron["Scheduled jobs"]
+    Push["send-push<br/>Edge Function"]
+  end
+  Vercel["Vercel<br/>static files and link previews"] --> App
+  App -- "host, join, edit" --> API
+  API -- "live changes" --> RT --> App
+  Cron -- "regular jama'ahs, clean-up" --> API
+  Cron -- "something's due" --> Push
+  Push -- "Apple, Google, Mozilla" --> SW
+```
+
+| Part | Built with |
+| --- | --- |
+| App | React 18, TypeScript, Vite, Tailwind CSS 4, Leaflet |
+| Back end | Supabase: Postgres, Realtime, Auth, Edge Functions |
+| Hosting and monitoring | Vercel, GitHub Actions, Sentry |
+| Tests | Vitest, PGlite, headless Chrome, axe-core |
+| Data | [adhan](https://github.com/batoulapps/adhan-js) for prayer times, OpenStreetMap for mosques, CARTO and MapTiler for maps |
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains each part and the decisions behind it.
+
+## Run it yourself
+
+You need Node 24 or newer.
 
 ```bash
+git clone https://github.com/ao561/jamaah_beacon.git
+cd jamaah_beacon
 npm install
 npm run dev
 ```
 
-Without Supabase credentials the app runs in **demo mode**, with three sample beacons in central London held in memory.
+With no keys it runs in **demo mode**, with sample jama'ahs in central London held in memory. [docs/SETUP.md](docs/SETUP.md) covers connecting your own Supabase project, maps, sign-in and notifications.
 
-To connect a real back end:
-
-1. Create a [Supabase](https://supabase.com) project.
-2. Apply the database schema in [`supabase/migrations/`](supabase/migrations/), in filename order.
-3. Copy `.env.example` to `.env.local` and fill in the project URL and anon key (**Project settings → API**). For production, also add a free [CARTO basemaps](https://carto.com/basemaps/apikey) key, and a [MapTiler](https://cloud.maptiler.com) key as a backup; without either the map uses OpenStreetMap's public tiles, which are only meant for light use.
-4. Restart `npm run dev`.
-
-**Crash reports (optional):** set `VITE_SENTRY_DSN` to a [Sentry](https://sentry.io) project's DSN. Without it nothing is reported.
-
-**Tests:** `npm test` runs the test suite. `npm run build` type checks and runs the tests before building, so a deploy fails rather than shipping a broken build.
-
-**Speed:** `npm run bench` measures loading and smoothness in Chrome. See [bench/README.md](bench/README.md).
-
-**Sign-in (optional):**
-
-1. In Supabase, go to **Authentication → URL Configuration**. Set the Site URL to your deployed URL, and add `<your-url>/**` and `http://localhost:5173/**` as redirect URLs.
-2. For Google, create an OAuth client ("Web application") in Google Cloud Console. Use `https://<project-ref>.supabase.co/auth/v1/callback` as its redirect URI, and paste the client ID and secret into **Authentication → Providers → Google**.
-3. Email sign-in is hidden by default, because Supabase's built-in sender only delivers to your own team. Once a custom SMTP sender is connected (**Authentication → Emails → SMTP Settings**), set `VITE_EMAIL_SIGNIN=true`.
-
-**Testing on a phone:** browsers only allow location access over `https://` or on `localhost`. Use a tunnel (e.g. `cloudflared tunnel --url http://localhost:5173`) or deploy the build (`npm run build` creates `dist/`) to any static host.
+| Command | What it does |
+| --- | --- |
+| `npm test` | Unit tests |
+| `npm run test:db` | Database checks, about 15 seconds |
+| `npm run test:browser` | Browser checks, about 2 minutes; needs Google Chrome |
+| `npm run bench` | Speed benchmark |
+| `npm run build` | Type check, unit tests and production build |
 
 ## License
 
-[MIT](LICENSE) © Amaan Omar
+[MIT](LICENSE) © Amaan Omar. Mosque data © OpenStreetMap contributors, under the [ODbL](https://www.openstreetmap.org/copyright).
