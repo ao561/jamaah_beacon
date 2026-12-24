@@ -24,7 +24,7 @@ const BROWSER = {
 
 let jobs;
 if (kind === 'database') {
-  const setup = ['midday.mjs', 'database.mjs', 'beacons.mjs'];
+  const setup = ['clock.mjs', 'database.mjs', 'beacons.mjs'];
   jobs = fs
     .readdirSync(path.join(here, kind))
     .filter((f) => f.endsWith('.mjs') && !setup.includes(f))

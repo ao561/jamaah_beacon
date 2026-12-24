@@ -15,7 +15,7 @@ Neither needs any keys or touches a real service. GitHub runs the database check
 Each file starts its own Postgres in memory ([PGlite](https://pglite.dev)), runs the real migrations and then plays out a story: people host, join, follow and report, and the checks look at what happened. [`database.mjs`](database/database.mjs) stands in for the parts of Supabase the migrations use, including its habit of giving visitors every permission on new tables.
 
 - `delivery.mjs` joins the real database functions to the real sending code, with phones that decrypt what they receive.
-- The clock is always half past twelve. Many checks host something an hour ahead and expect it to be today, which isn't true late in the evening.
+- The clock starts at half past twelve. Many checks host something an hour ahead and expect it to be today, which isn't true late in the evening. `late-evening.mjs` covers that time on purpose.
 
 ## Browser
 

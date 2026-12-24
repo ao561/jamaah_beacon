@@ -1,6 +1,6 @@
 // A throwaway Postgres, in memory, with stand-ins for the parts of Supabase the migrations use.
 // Each file here is a story that runs from top to bottom, in its own process and its own database.
-import './midday.mjs';
+import './clock.mjs';
 import { PGlite } from '@electric-sql/pglite';
 import fs from 'node:fs';
 
