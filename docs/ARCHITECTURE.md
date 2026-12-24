@@ -130,7 +130,9 @@ To stop all sending at once, run `select cron.unschedule('send-push');`. `push_s
 
 ## Testing and monitoring
 
-**Tests.** [Vitest](https://vitest.dev) tests sit next to the code they cover (`*.test.ts`): beacon status rules, countdowns and time parsing, prayer-time suggestions and warnings, qibla bearings against published values, and the link-preview middleware. `npm run build` runs the type check and tests before building, and Vercel deploys with `npm run build`, so a failing test stops a deploy and the live site stays on the last good version. The [CI workflow](../.github/workflows/ci.yml) runs the same build on every push and pull request.
+**Tests.** [Vitest](https://vitest.dev) tests sit next to the code they cover (`*.test.ts`): beacon status rules, countdowns and time parsing, prayer-time suggestions and warnings, qibla bearings against published values, and the link-preview middleware. `npm run build` runs the type check and tests before building, and Vercel deploys with `npm run build`, so a failing test stops a deploy and the live site stays on the last good version. The [CI workflow](../.github/workflows/ci.yml) runs the same build on every push, along with the database checks.
+
+**Database and browser checks.** `npm run test:db` runs the real migrations in an in-memory Postgres and checks who can do what, what each phone is told, and the limits. `npm run test:browser` uses a build in headless Chrome, with accessibility scans. Run both before a release. [tests/README.md](../tests/README.md) explains how they work.
 
 **Middleware must stay self-contained.** Vercel runs [`middleware.ts`](../middleware.ts) on its own in Node, not bundled with the app, so it can only import npm packages (and types). A relative import from `src/` once took the whole site down. `middleware.test.ts` transpiles the file and loads it in a separate Node process the same way, so that mistake fails the build instead.
 

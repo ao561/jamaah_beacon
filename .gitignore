@@ -9,3 +9,4 @@ bench/out
 .env*
 !.env.example
 supabase/.temp
+tests/out/

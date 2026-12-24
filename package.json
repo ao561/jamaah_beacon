@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "TZ=Europe/London vitest run",
+    "test:db": "node tests/run.mjs database",
+    "test:browser": "node tests/run.mjs browser",
     "bench": "node bench/measure.mjs load && node bench/measure.mjs smooth",
     "mosques": "node scripts/mosques.mjs"
   },
@@ -26,6 +28,7 @@
     "react-leaflet": "^4.2.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@sentry/vite-plugin": "^11.10.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/leaflet": "^1.9.22",
@@ -33,6 +36,7 @@
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^5.2.0",
+    "axe-core": "^4.14.1",
     "tailwindcss": "^4.3.3",
     "terser": "^5.51.4",
     "typescript": "~5.9",

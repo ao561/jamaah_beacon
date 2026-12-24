@@ -1,11 +1,8 @@
-# Type checks, tests and builds every push and pull request, so a broken change shows a red
+# Type checks, tests and builds every push, and checks the database functions, so a broken change shows a red
 # cross on GitHub. Vercel runs the same `npm run build` before deploying, so it won't deploy one.
 name: CI
 
-on:
-  push:
-    branches: [main]
-  pull_request:
+on: push
 
 jobs:
   build:
@@ -20,3 +17,15 @@ jobs:
       - run: npm ci
       # No Supabase or MapTiler env here, so this builds the demo version.
       - run: npm run build
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Runs every migration in an in-memory Postgres, so it needs no database or keys.
+      - run: npm run test:db
