@@ -9,6 +9,10 @@ interface ImportMetaEnv {
   readonly VITE_CARTO_KEY?: string;
   /** MapTiler key, for backup map images. With neither key the map uses OpenStreetMap's public tile servers. */
   readonly VITE_MAPTILER_KEY?: string;
+  /** Public key for notifications (scripts/push-keys.mjs). Without it they aren't offered. */
+  readonly VITE_PUSH_PUBLIC_KEY?: string;
+  /** "true" to offer notifications to everyone, rather than only phones in the trial. */
+  readonly VITE_PUSH_OPEN?: string;
   /** Sentry DSN for crash reports; without it nothing is reported. */
   readonly VITE_SENTRY_DSN?: string;
   /** Set by Vercel on its builds. */

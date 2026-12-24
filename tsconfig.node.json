@@ -2,7 +2,11 @@
   // Files that run in Node rather than the browser: Vercel's middleware, the Vite config, and tests of files outside src.
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    // Supabase's functions run in Deno, which needs the file extension.
+    "allowImportingTsExtensions": true
   },
-  "include": ["middleware.ts", "middleware.test.ts", "service-worker.test.ts", "vite.config.ts"]
+  "include": ["middleware.ts", "middleware.test.ts", "service-worker.test.ts", "vite.config.ts", "supabase/functions/**/*.ts"],
+  // Deno's own globals.
+  "exclude": ["supabase/functions/*/index.ts"]
 }

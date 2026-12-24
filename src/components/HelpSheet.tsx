@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { installWorthOffering } from '../lib/install';
 import { BottomSheet } from './BottomSheet';
 import { InstallHelp } from './InstallHelp';
@@ -18,8 +19,19 @@ const STEPS = [
   },
 ];
 
+const TAPS_FOR_TRIAL = 5;
+
+interface Props {
+  onClose: () => void;
+  /** Notifications can be tried, but aren't out yet. Tapping the first step's number 5 times turns them on here. */
+  onTrial?: () => void;
+  /** Notifications are on offer. */
+  notifications: boolean;
+}
+
 /** "How it works", from the menu. */
-export function HelpSheet({ onClose }: { onClose: () => void }) {
+export function HelpSheet({ onClose, onTrial, notifications }: Props) {
+  const taps = useRef(0);
   return (
     <BottomSheet open onClose={onClose} labelledBy="help-title">
       <div className="space-y-5">
@@ -27,7 +39,7 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
         <ol className={`${CARD} divide-y divide-line px-4`}>
           {STEPS.map(({ title, body }, i) => (
             <li key={title} className="flex gap-3.5 py-3.5">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-soon font-semibold text-on-soon" aria-hidden>
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-soon font-semibold text-on-soon" aria-hidden onClick={() => i === 0 && ++taps.current === TAPS_FOR_TRIAL && onTrial?.()}>
                 {i + 1}
               </span>
               <div>
@@ -37,6 +49,17 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ol>
+        {notifications && (
+          <section aria-labelledby="push-help-title">
+            <h3 id="push-help-title" className="font-semibold">
+              Notifications
+            </h3>
+            <p className="mt-0.5 text-sm text-muted">
+              Choose "Notifications" in the menu for a reminder before a jama'ah you've joined or host, and to hear if it changes. You can turn them off there
+              at any time. On an iPhone, add the app to your home screen first.
+            </p>
+          </section>
+        )}
         <section aria-labelledby="mosques-help-title">
           <h3 id="mosques-help-title" className="font-semibold">
             Mosques and prayer times

@@ -1,7 +1,7 @@
 // Keeps the app's own files on the device, so repeat visits open instantly and offline.
 // vite.config.ts fills in the lists below and publishes this as /sw.js. Data isn't handled
 // here: the last known beacons are kept by src/lib/lastSeen.ts, and map images are left to
-// the browser's normal cache.
+// the browser's normal cache. It also shows notifications, for people who've turned them on.
 //
 // Opening the app always uses the saved copy. After a deploy, that visit downloads the new
 // version in the background and the next one uses it.
@@ -68,4 +68,42 @@ self.addEventListener('fetch', (event) => {
     // These have a hash of their contents in the name, so a saved copy is never out of date.
     event.respondWith(file(request));
   }
+});
+
+// Phones withdraw permission from apps that get a message and show nothing, so something is always
+// shown, whatever arrives. The words come from supabase/functions/send-push/messages.ts.
+async function notify(data) {
+  let message = {};
+  try {
+    message = data.json().notification;
+  } catch {
+    // Unreadable: the fallback below.
+  }
+  const { title = "Jama'ah Beacon", body = 'Something has changed. Open to see it.', tag, navigate = '/' } = message ?? {};
+  await self.registration.showNotification(title, {
+    body,
+    tag,
+    // Sound or buzz again when it takes an older one's place.
+    renotify: Boolean(tag),
+    icon: '/icon-192.png',
+    data: { url: navigate },
+  });
+}
+
+async function openFrom(notification) {
+  const url = new URL(notification.data?.url ?? '/', self.location.origin);
+  // Only ever this app, on whichever address it was opened from.
+  const path = `/${url.search}`;
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const open = windows.find((w) => new URL(w.url).pathname === '/');
+  if (!open) return self.clients.openWindow(path);
+  // Already open: ask it to show the beacon, so that nothing being typed is lost.
+  open.postMessage({ type: 'open-beacon', id: url.searchParams.get('b') });
+  return open.focus();
+}
+
+self.addEventListener('push', (event) => event.waitUntil(notify(event.data)));
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(openFrom(event.notification));
 });

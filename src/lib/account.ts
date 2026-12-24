@@ -1,5 +1,6 @@
 import { rpc, select } from './api';
 import { hasBackend } from './env';
+import { pushStored } from './pushState';
 import { authClient } from './session';
 import type { Prayer } from './types';
 
@@ -57,6 +58,9 @@ export async function signInWithGoogle(): Promise<void> {
 export async function signOut(): Promise<void> {
   const { error } = await (await authClient()).signOut();
   if (error) throw error;
+  if (pushStored()) {
+    await import('./push').then((push) => push.forgetAccountPush()).catch((err) => console.warn('Notifications not updated', err));
+  }
 }
 
 export async function getProfile(userId: string): Promise<Profile | null> {
@@ -72,6 +76,9 @@ export async function saveProfile(displayName: string | null, showName: boolean)
 export async function deleteAccount(): Promise<void> {
   await rpc('delete_my_account');
   await (await authClient()).signOut({ scope: 'local' });
+  if (pushStored()) {
+    await import('./push').then((push) => push.turnOffPush()).catch((err) => console.warn('Notifications to be removed later', err));
+  }
 }
 
 /** Beacon id -> role, for beacons still visible. */

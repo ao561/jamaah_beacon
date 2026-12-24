@@ -43,6 +43,7 @@ import { saveLastView } from './lib/lastSeen';
 import type { Mosque } from './lib/mosques';
 import { nearby, nearbyOrigin } from './lib/nearby';
 import { qiblaBearing } from './lib/qibla';
+import { dismissPushNudge, joinPushTrial, pushInTrial, pushNudgeDismissed, pushOffered, pushStored } from './lib/pushState';
 import type { ReportReason } from './lib/reports';
 import { shareBeacon, syncBeaconUrl } from './lib/share';
 import { coveredMap, DETAILS_CARD_QUERY, PANEL_QUERY, sheetHeights, visibleCentreOffset, type SheetPosition } from './lib/sheet';
@@ -59,6 +60,8 @@ const HostForm = lazyPart(() => import('./components/HostForm').then((m) => m.Ho
 const InstallNudge = lazyPart(() => import('./components/InstallNudge').then((m) => m.InstallNudge));
 const MyJamaahsSheet = lazyPart(() => import('./components/MyJamaahsSheet').then((m) => m.MyJamaahsSheet));
 const HelpSheet = lazyPart(() => import('./components/HelpSheet').then((m) => m.HelpSheet));
+const NotificationsSheet = lazyPart(() => import('./components/NotificationsSheet').then((m) => m.NotificationsSheet));
+const PushNudge = lazyPart(() => import('./components/PushNudge').then((m) => m.PushNudge));
 const PrayerTimesSheet = lazyPart(() => import('./components/PrayerTimesSheet').then((m) => m.PrayerTimesSheet));
 const SearchSheet = lazyPart(() => import('./components/SearchSheet').then((m) => m.SearchSheet));
 const Welcome = lazyPart(() => import('./components/Welcome').then((m) => m.Welcome));
@@ -102,6 +105,10 @@ const errorMessage = (err: unknown) =>
     ? err.message
     : 'Something went wrong. Please try again.';
 
+/** Best effort: it's tried again the next time the app opens. */
+const syncPush = (now = false) =>
+  import('./lib/push').then((push) => push.syncPush(now)).catch((err) => console.warn('Notifications not updated', err));
+
 export default function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -116,6 +123,7 @@ export default function App() {
   const [welcomeOpen, setWelcomeOpen] = useState(() => !hasBeenWelcomed() && beaconIdFromUrl() === null);
   const [locationAllowed, setLocationAllowed] = useState(() => !welcomeOpen && !locationLater());
   const [installNudgeOpen, setInstallNudgeOpen] = useState(false);
+  const [pushNudge, setPushNudge] = useState<'host' | 'attendee' | null>(null);
 
   const shareLocation = () => {
     allowLocation();
@@ -129,6 +137,12 @@ export default function App() {
   });
 
   /** After a first join or host: the moment people are most likely to want the app. */
+  /** After joining or hosting: keep notifications in step, or offer them, or else the home screen. */
+  const afterCommitting = (role: 'host' | 'attendee') => {
+    if (pushOffered() && pushStored()) void syncPush(true);
+    else if (pushOffered() && !pushNudgeDismissed()) setPushNudge(role);
+    else maybeNudgeInstall();
+  };
   const maybeNudgeInstall = () => {
     if (!installNudgeDismissed() && installWorthOffering()) setInstallNudgeOpen(true);
   };
@@ -139,7 +153,7 @@ export default function App() {
 
   const geo = useGeolocation(locationAllowed);
   const auth = useAuth();
-  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | 'filters' | 'search' | 'times' | null>(null);
+  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | 'filters' | 'search' | 'times' | 'notifications' | null>(null);
   const theme = useTheme();
   const online = useOnline();
   const panelLayout = useMedia(PANEL_QUERY);
@@ -403,6 +417,34 @@ export default function App() {
     }
   }, [map, loadState, live, focusBeacon, centreBeside, notify, geo.coords]);
 
+  // A notification was tapped while the app was open.
+  const openFromNotification = useEvent(async (id: string) => {
+    try {
+      const row = live.find((b) => b.id === id) ?? (await beaconApi.fetchActive(area, id)).rows.find((b) => b.id === id);
+      if (!row) return notify('error', "That jama'ah has ended or was cancelled.");
+      if (mode !== 'browse') {
+        if (editingId) cancelCreate();
+        else setMode('browse');
+      }
+      addBeacon(row);
+      focusBeacon(row);
+    } catch (err) {
+      notify('error', errorMessage(err));
+    }
+  });
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = ({ data }: MessageEvent<{ type?: string; id?: string | null }>) => {
+      if (data?.type === 'open-beacon' && data.id) void openFromNotification(data.id);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [openFromNotification]);
+
+  useEffect(() => {
+    if (pushStored()) whenIdle(() => void syncPush());
+  }, []);
+
   // Keep the address bar shareable; skipped until any deep link has been handled.
   useEffect(() => {
     if (deepLinkId.current) return;
@@ -556,7 +598,7 @@ export default function App() {
       // Open it so the host can invite people straight away.
       focusBeacon(row);
       notify('success', `Your ${SALAH_LABELS[row.salah_name]} beacon is live${repeat ? ' and will repeat' : ''}.`);
-      maybeNudgeInstall();
+      afterCommitting('host');
     } catch (err) {
       console.error('Failed to create beacon', err);
       // Reopen the form with everything the host typed still in place.
@@ -609,7 +651,7 @@ export default function App() {
   const handleJoin = (id: string) =>
     runAction(id, 'join', async () => {
       await joinBeacon(id);
-      maybeNudgeInstall();
+      afterCommitting('attendee');
     });
   const handleLeave = (id: string) => runAction(id, 'leave', () => leaveBeacon(id), "You've been removed. Maybe next time.");
   const handleCancel = (id: string) => runAction(id, 'cancel', () => cancelBeacon(id), "Jama'ah cancelled.");
@@ -647,9 +689,17 @@ export default function App() {
   };
 
   const closePanel = useCallback(() => setPanel(null), []);
+  const closePushNudge = () => {
+    dismissPushNudge();
+    setPushNudge(null);
+  };
+  const startTrial = () => {
+    joinPushTrial();
+    notify('success', 'You can now try notifications, from the menu.');
+  };
 
   // Panels replace whatever sheet is open (the host form keeps its state, just hidden).
-  const openPanel = (next: 'account' | 'help' | 'search' | 'times') => {
+  const openPanel = (next: 'account' | 'help' | 'search' | 'times' | 'notifications') => {
     closeOpen();
     if (mode !== 'browse') setMode('browse');
     setPanel(next);
@@ -764,6 +814,7 @@ export default function App() {
         onToggleTheme={theme.toggle}
         onHelp={openHelp}
         onTimes={() => openPanel('times')}
+        onNotifications={pushOffered() ? () => openPanel('notifications') : undefined}
         onSearch={MAPTILER_KEY ? () => openPanel('search') : undefined}
         account={accountsAvailable ? { signedIn: auth.userId !== null, onOpen: openAccount } : undefined}
       />
@@ -890,6 +941,16 @@ export default function App() {
         />
       )}
 
+      {pushNudge && mode === 'browse' && panel === null && (
+        <PushNudge
+          hosting={pushNudge === 'host'}
+          onOpen={() => {
+            closePushNudge();
+            openPanel('notifications');
+          }}
+          onDismiss={closePushNudge}
+        />
+      )}
       {installNudgeOpen && mode === 'browse' && !showingDetails && <InstallNudge onDismiss={closeInstallNudge} />}
 
       {accountOpened && (
@@ -920,7 +981,8 @@ export default function App() {
           onClose={closePanel}
         />
       )}
-      {panel === 'help' && <HelpSheet onClose={closePanel} />}
+      {panel === 'notifications' && <NotificationsSheet offline={!online} onClose={closePanel} notify={notify} />}
+      {panel === 'help' && <HelpSheet onClose={closePanel} notifications={pushOffered()} onTrial={pushInTrial ? startTrial : undefined} />}
       {welcomeOpen && <Welcome onDone={finishWelcome} />}
 
       <Toast toast={toast} onDismiss={dismissToast} />

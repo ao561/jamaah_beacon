@@ -8,3 +8,4 @@ bench/out
 .vercel
 .env*
 !.env.example
+supabase/.temp
