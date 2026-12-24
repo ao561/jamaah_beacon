@@ -30,7 +30,7 @@ Jama'ah Beacon is a single-page React app with no server of its own. Vite builds
 The anon role can only `select` from `prayers`. Every write goes through `security definer` functions: `create_prayer`, `create_regular_prayer`, `update_prayer`, `update_regular_prayer`, `join_prayer`, `leave_prayer`, `cancel_prayer`, `stop_regular_prayer`, `report_prayer`, `set_prayer_photo` and the account functions. Other safeguards:
 
 - **Recent rows only.** Reads only return beacons from the last hour onwards, so old location history can't be scraped.
-- **Write rules.** A new beacon's start time must fall within the next 24 hours, joins are refused 15 minutes after the start, and the count never drops below 1, since the host counts. Text lengths and lat/lng ranges are checked.
+- **Write rules.** A new beacon's start time must fall within the next 24 hours, Jumu'ah must be on a Friday where it's held ([`0017`](../supabase/migrations/0017_jumuah_only_on_fridays.sql)), joins are refused 15 minutes after the start, and the count never drops below 1, since the host counts. Text lengths and lat/lng ranges are checked.
 - **Hashed tokens.** Tokens are stored only as SHA-256 hashes, in `prayer_tokens`. RLS is on with no policies, so the API can't read it.
 - **Private schema.** Tables in the `private` schema (rate limits, owners, skips, stats) aren't exposed through the API at all.
 - **Per-IP rate limits** inside Postgres (`private.hit_rate_limit`). They cover creating, joining, reporting and event tracking. The IP comes from the headers that Supabase's edge sets. The limits are generous, because a whole office or campus network often shares one IP.
