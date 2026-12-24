@@ -36,44 +36,41 @@ export function QiblaCard({ coords, showingOnMap, onToggleMap }: Props) {
 
   return (
     <div
-      className={`rounded-2xl p-3 transition ${
-        aligned ? 'bg-emerald-50 ring-2 ring-emerald-500 dark:bg-emerald-950/60' : 'bg-slate-50 dark:bg-slate-800/60'
-      }`}
+      className={`rounded-[1.125rem] border p-3.5 ${aligned ? 'border-link bg-soon ring-1 ring-link' : 'border-line bg-card'}`}
     >
       <div className="flex items-center gap-3">
-        <Dial bearing={bearing} heading={live ? compass.heading : null} aligned={aligned} />
+        <Dial bearing={bearing} heading={live ? compass.heading : null} />
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Qibla</p>
+          <p className="text-sm text-muted">Qibla</p>
           {live ? (
-            <p className={`font-semibold ${aligned ? 'text-emerald-800 dark:text-emerald-300' : 'text-slate-900 dark:text-slate-100'}`}>
+            <p className={`font-semibold ${aligned ? 'text-on-soon' : ''}`}>
               {aligned
                 ? "You're facing the qibla"
                 : `Turn ${offBy! > 0 ? 'right' : 'left'} ${Math.round(Math.abs(offBy!))}°`}
             </p>
           ) : (
-            <p className="font-semibold text-slate-900 dark:text-slate-100">
+            <p className="font-semibold">
               {Math.round(bearing)}° from north
-              <span className="font-normal text-slate-600 dark:text-slate-400"> · {compassPoint(bearing)}</span>
             </p>
           )}
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {Math.round(distanceToKaabaKm(coords)).toLocaleString()} km to Makkah
+          <p className="text-sm text-muted first-letter:uppercase">
+            {compassPoint(bearing)}, {Math.round(distanceToKaabaKm(coords)).toLocaleString()} km to Makkah
           </p>
         </div>
       </div>
 
       {live && compass.poorAccuracy && (
-        <p className="mt-2 text-xs text-amber-800 dark:text-amber-200">
+        <p className="mt-2 text-sm">
           Compass accuracy is low. Move your phone in a figure-8 to calibrate, away from metal and electronics.
         </p>
       )}
       {compass.status === 'denied' && (
-        <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+        <p className="mt-2 text-sm text-muted">
           Compass access was blocked. Allow motion &amp; orientation access for this site in your browser settings.
         </p>
       )}
       {compass.status === 'unsupported' && (
-        <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+        <p className="mt-2 text-sm text-muted">
           This device doesn't report a compass heading. Use the line on the map instead.
         </p>
       )}
@@ -83,10 +80,10 @@ export function QiblaCard({ coords, showingOnMap, onToggleMap }: Props) {
           type="button"
           onClick={onToggleMap}
           aria-pressed={showingOnMap}
-          className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold ring-1 ${
+          className={`flex flex-1 items-center justify-center gap-1.5 h-11 rounded-[0.875rem] text-sm font-semibold ${
             showingOnMap
-              ? 'bg-emerald-700 text-white ring-emerald-700'
-              : 'bg-white text-slate-800 ring-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800'
+              ? 'bg-brand text-on-brand'
+              : 'bg-sand text-link'
           }`}
         >
           <MapIcon className="size-4" /> {showingOnMap ? 'Showing on map' : 'Show on map'}
@@ -97,10 +94,10 @@ export function QiblaCard({ coords, showingOnMap, onToggleMap }: Props) {
             disabled={compass.status === 'asking'}
             onClick={() => (compass.status === 'on' || compass.status === 'starting' ? compass.stop() : void compass.start())}
             aria-pressed={live}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold ring-1 ${
+            className={`flex flex-1 items-center justify-center gap-1.5 h-11 rounded-[0.875rem] text-sm font-semibold ${
               live
-                ? 'bg-emerald-700 text-white ring-emerald-700'
-                : 'bg-white text-slate-800 ring-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800'
+                ? 'bg-brand text-on-brand'
+                : 'bg-sand text-link'
             }`}
           >
             <Compass className="size-4" />
@@ -122,7 +119,7 @@ export function QiblaCard({ coords, showingOnMap, onToggleMap }: Props) {
  * A compass dial. Static: north up, needle at the qibla bearing. Live: the dial turns so its
  * N tracks real north, so the needle always points at the qibla in the real world.
  */
-function Dial({ bearing, heading, aligned }: { bearing: number; heading: number | null; aligned: boolean }) {
+function Dial({ bearing, heading }: { bearing: number; heading: number | null }) {
   const rotation = heading === null ? 0 : -heading;
   return (
     <svg
@@ -132,7 +129,7 @@ function Dial({ bearing, heading, aligned }: { bearing: number; heading: number 
       aria-label={`Qibla is ${Math.round(bearing)} degrees from north`}
     >
       <g style={{ transform: `rotate(${rotation}deg)`, transformOrigin: '32px 32px', transition: 'transform 120ms linear' }}>
-        <circle cx="32" cy="32" r="30" className="fill-white stroke-slate-300 dark:fill-slate-900 dark:stroke-slate-600" strokeWidth="2" />
+        <circle cx="32" cy="32" r="30" className="fill-sand stroke-handle" strokeWidth="2" />
         {[0, 90, 180, 270].map((a) => (
           <line
             key={a}
@@ -140,20 +137,20 @@ function Dial({ bearing, heading, aligned }: { bearing: number; heading: number 
             y1="4"
             x2="32"
             y2="9"
-            className="stroke-slate-400"
+            className="stroke-muted"
             strokeWidth="2"
             transform={`rotate(${a} 32 32)`}
           />
         ))}
-        <text x="32" y="17" textAnchor="middle" className="fill-rose-600 text-[9px] font-bold">
+        <text x="32" y="17" textAnchor="middle" className="fill-muted text-[9px] font-bold">
           N
         </text>
         <g transform={`rotate(${bearing} 32 32)`}>
           <path
             d="M32 9 L37 33 L32 30 L27 33 Z"
-            className={aligned ? 'fill-emerald-600' : 'fill-emerald-700 dark:fill-emerald-400'}
+            className="fill-link"
           />
-          <circle cx="32" cy="32" r="3" className="fill-slate-700 dark:fill-slate-300" />
+          <circle cx="32" cy="32" r="3" className="fill-ink" />
         </g>
       </g>
     </svg>

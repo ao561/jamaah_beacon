@@ -57,7 +57,7 @@ function serviceWorker(): Plugin {
     generateBundle: {
       order: 'post',
       handler(_options, bundle) {
-        const files = Object.values(bundle).filter((f) => /^assets\/.*\.(js|css)$/.test(f.fileName));
+        const files = Object.values(bundle).filter((f) => /^assets\/(.*\.(js|css)|readex-latin.*\.woff2)$/.test(f.fileName));
         const optional = files.filter((f) => f.type === 'chunk' && /^(sentry|auth)$/.test(f.name));
         const paths = (list: typeof files) => JSON.stringify(list.map((f) => `/${f.fileName}`).sort());
         const template = readFileSync(resolve(root, 'service-worker.js'), 'utf8');

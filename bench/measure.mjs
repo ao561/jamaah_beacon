@@ -206,21 +206,21 @@ try {
       r.pan = await rec(async () => {
         for (let k = 0; k < 5; k++) {
           const d = k % 2 ? -1 : 1;
-          await mouse('mousePressed', 195 - 90 * d, 640, true);
+          await mouse('mousePressed', 195 - 90 * d, 330, true);
           for (let i = 0; i <= 24; i++) {
-            await mouse('mouseMoved', 195 - 90 * d + i * 7.5 * d, 640 - i * 2 * d, true);
+            await mouse('mouseMoved', 195 - 90 * d + i * 7.5 * d, 330 - i * 2 * d, true);
             await sleep(8);
           }
-          await mouse('mouseReleased', 195 + 90 * d, 592, true);
+          await mouse('mouseReleased', 195 + 90 * d, 282, true);
           await sleep(120);
         }
       });
       r.panMovedPx = [posBefore, await p.ev(POS)];
       await sleep(600);
+      // A pin that isn't behind anything, or else the first row of the list.
       const pt = await p.ev(
-        "(()=>{for(const e of document.querySelectorAll('.beacon-pin')){const b=e.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;if(x>20&&x<370&&y>160&&y<640&&e.contains(document.elementFromPoint(x,y)))return [x,y]}return null})()",
+        "(()=>{for(const e of document.querySelectorAll('.beacon-pin')){const b=e.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;if(x>20&&x<370&&y>90&&y<640&&!e.matches('.group')&&e.contains(document.elementFromPoint(x,y)))return [x,y]}const r=document.querySelector('.home-sheet li button').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()",
       );
-      if (!pt) throw new Error('no tappable pin');
       r.openDetails = await rec(async () => {
         await mouse('mousePressed', pt[0], pt[1], true);
         await mouse('mouseReleased', pt[0], pt[1], true);
@@ -231,10 +231,10 @@ try {
         const { data } = await p.c('Page.captureScreenshot', { format: 'png' });
         fs.writeFileSync(out.replace('.json', '-' + count + '.png'), Buffer.from(data, 'base64'));
       }
-      await p.ev("document.querySelector('[data-sheet]:not([hidden]) [aria-label=Close]')?.click()");
-      await sleep(200);
+      await p.ev("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===\"All jama'ahs\").click()");
+      await sleep(600);
       r.openList = await rec(async () => {
-        await p.ev("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='List').click()");
+        await p.ev("document.querySelector('.home-sheet > button').click()");
         await sleep(500);
       });
       r.scrollList =
@@ -243,7 +243,7 @@ try {
               p.c('Input.synthesizeScrollGesture', { x: 195, y: 600, yDistance: -2500, speed: 2500, gestureSourceType: 'touch' }),
             )
           : null;
-      r.listRows = await p.ev("document.querySelectorAll('section li').length");
+      r.listRows = await p.ev("document.querySelectorAll('.home-sheet li').length");
       await p.close();
     }
   }

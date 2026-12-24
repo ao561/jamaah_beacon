@@ -32,7 +32,7 @@ const STEPS: Step[] = [
     title: 'Join one nearby',
     body: (
       <p>
-        Tap a pin, or open <strong>List</strong>, to see when it starts, how to find it and walking directions. Tap{' '}
+        Tap a pin, or one in the list, to see when it starts, how to find it and walking directions. Tap{' '}
         <strong>Count me in</strong> so the host knows to expect you.
       </p>
     ),

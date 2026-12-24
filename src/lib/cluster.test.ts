@@ -12,10 +12,10 @@ describe('cluster', () => {
     expect(ids(singles)).toEqual(['400-0']);
   });
 
-  it('leaves a few overlapping pins alone at street level, but still groups a crowd', () => {
-    const { groups, singles } = cluster([...spot(5, 0), ...spot(6, 200)], 15);
-    expect(groups.map((g) => g.items.length)).toEqual([6]);
-    expect(singles).toHaveLength(5);
+  it('groups labels that would overlap sideways, but not ones stacked clear of each other', () => {
+    const at = (id: string, x: number, y: number) => ({ id, x, y });
+    expect(cluster([at('a', 0, 0), at('b', 80, 10)], 15).groups).toHaveLength(1);
+    expect(cluster([at('a', 0, 0), at('b', 10, 60)], 15).singles).toHaveLength(2);
   });
 
   it('shows every pin once zoomed right in, so none are out of reach', () => {

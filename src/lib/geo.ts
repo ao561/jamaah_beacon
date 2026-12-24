@@ -11,11 +11,18 @@ export function distanceMeters([lat1, lng1]: Coords, [lat2, lng2]: Coords): numb
   return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(a));
 }
 
-export function formatDistance(meters: number): string {
-  const label = meters < 1000 ? `${Math.max(10, Math.round(meters / 10) * 10)} m` : `${(meters / 1000).toFixed(1)} km`;
-  const minutes = Math.max(1, Math.round(meters / WALKING_M_PER_MIN));
-  return `${label} · ~${minutes} min walk`;
-}
+/** Further than this, nobody's walking to it. */
+const WALKABLE_M = 5000;
+
+/** "450 m", "1.2 km". */
+export const formatDistance = (meters: number) =>
+  meters < 995 ? `${Math.max(10, Math.round(meters / 10) * 10)} m` : `${(meters / 1000).toFixed(1)} km`;
+
+export const isWalkable = (meters: number) => meters <= WALKABLE_M;
+
+/** "6 min walk", or the distance when it's too far to walk. */
+export const formatWalk = (meters: number) =>
+  isWalkable(meters) ? `${Math.max(1, Math.round(meters / WALKING_M_PER_MIN))} min walk` : formatDistance(meters);
 
 export function walkingDirectionsUrl([lat, lng]: Coords): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;

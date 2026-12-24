@@ -26,6 +26,7 @@ Full results are in [`results/`](results/).
 
 ## Reading them
 
+- Since the redesign, `smooth` uses the new home sheet, so it can't drive builds from before it. `load` still can.
 - `appKB` stops counting 0.7 s after the page is ready, so it varies with how much background downloading has started by then. `totalKB` is everything for the visit apart from map images: 168 KB after Phase 1. It wasn't recorded for the "before" build.
 - Part of the 300-pin improvement comes from grouping crowded pins, so fewer are drawn (`pinsOnMap`).
 - Map images are the size of real ones of central London, about the largest anywhere. Quieter places load faster.

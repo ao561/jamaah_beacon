@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#047857" />
+    <meta name="theme-color" content="#f8f3ea" />
     <meta name="description" content="Find or host a congregational prayer (jama'ah) within walking distance, right now." />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta property="og:type" content="website" />
@@ -24,8 +24,10 @@
       try {
         if (localStorage.getItem('theme') === 'dark') {
           document.documentElement.classList.add('dark');
-          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0f172a');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1e1a15');
         }
+        // The app's lettering is on the device after the first visit (see src/lib/font.ts).
+        if (localStorage.getItem('has_font')) document.documentElement.classList.add('has-font');
       } catch (e) {}
       // The app's code didn't arrive (weak signal): say so rather than waiting for ever.
       addEventListener('error', (e) => {
@@ -38,26 +40,25 @@
   </head>
   <body>
     <!-- Shown until the app is running, then removed (src/lib/shell.ts). Looks like its first
-         screen: keep it in step with NavigationBar and StatusPill. -->
-    <div id="shell" class="fixed inset-0 bg-slate-200 dark:bg-slate-800">
-      <div class="px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div class="mx-auto flex h-14 max-w-xl items-center gap-3 rounded-2xl bg-white px-4 shadow-lg ring-1 ring-black/5 dark:bg-slate-900 dark:ring-white/10">
-          <span class="grid size-9 place-items-center rounded-xl bg-emerald-700 text-white">
-            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9" /><path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.5" /><circle cx="12" cy="9" r="2" />
-              <path d="M16.2 4.8c2 2 2.26 5.11.8 7.47" /><path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1" /><path d="M9.5 18h5" /><path d="m8 22 4-11 4 11" />
-            </svg>
-          </span>
-          <div>
-            <p class="text-base leading-tight font-bold">Jama'ah Beacon</p>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Loading…</p>
-          </div>
+         screen: keep it in step with TopBar, Logo, HomeSheet and NearbyList. -->
+    <div id="shell" class="fixed inset-0 bg-(--map)">
+      <div class="fixed inset-x-0 top-0 z-10 flex px-3.5 pt-[calc(0.875rem+env(safe-area-inset-top))] md:px-5">
+        <div class="flex h-12 items-center gap-2.5 rounded-full bg-card pr-4.5 pl-2 shadow-float md:bg-transparent md:pl-0 md:shadow-none">
+          <svg viewBox="0 0 34 34" class="size-8.5" aria-hidden="true">
+            <rect width="34" height="34" rx="17" class="fill-brand" />
+            <path d="M9 25V16.5C9 11.5 13 9.6 17 6.5c4 3.1 8 5 8 10V25" fill="none" class="stroke-on-brand" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="17" cy="18" r="2.6" class="fill-on-brand" />
+          </svg>
+          <p class="font-semibold">Jama'ah Beacon</p>
         </div>
       </div>
-      <div class="fixed inset-x-0 bottom-24 flex justify-center px-4">
-        <p id="shell-status" class="max-w-sm rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-lg ring-1 ring-black/5 dark:bg-slate-900 dark:text-slate-300 dark:ring-white/10">
-          Finding jama'ahs near you…
-        </p>
+      <div class="fixed inset-x-0 bottom-0 h-[53.5dvh] overflow-hidden rounded-t-[1.75rem] bg-paper pt-7 shadow-[0_-6px_30px_rgb(40_30_10/0.2)] md:right-auto md:h-dvh md:w-panel md:rounded-none md:pt-18">
+        <p id="shell-status" class="px-5 pb-3 text-[1.375rem] leading-tight font-semibold">Finding jama'ahs…</p>
+        <div class="space-y-2 px-3.5 pt-13.5" aria-hidden="true">
+          <div class="h-17.5 rounded-[1.125rem] border border-line bg-card"></div>
+          <div class="h-17.5 rounded-[1.125rem] border border-line bg-card"></div>
+          <div class="h-17.5 rounded-[1.125rem] border border-line bg-card"></div>
+        </div>
       </div>
     </div>
     <div id="root"></div>

@@ -46,7 +46,7 @@ export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>
 function Loading({ failed }: { failed: boolean }) {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[1100] flex justify-center px-4" role="status">
-      <div className="pointer-events-auto flex max-w-sm items-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-lg ring-1 ring-black/5 dark:bg-slate-900 dark:text-slate-300 dark:ring-white/10">
+      <div className="pointer-events-auto flex max-w-sm items-center gap-2 rounded-[1.125rem] border border-line bg-card px-4 py-3 text-sm shadow-lg">
         {failed ? (
           <>
             This part didn't load. Check your signal.
@@ -54,14 +54,14 @@ function Loading({ failed }: { failed: boolean }) {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400"
+              className="flex items-center gap-1 font-semibold text-link"
             >
               <RefreshCw className="size-3.5" /> Reload
             </button>
           </>
         ) : (
           <>
-            <LoaderCircle className="size-4 animate-spin text-emerald-700 dark:text-emerald-400" /> Opening…
+            <LoaderCircle className="size-4 animate-spin text-link" /> Opening…
           </>
         )}
       </div>

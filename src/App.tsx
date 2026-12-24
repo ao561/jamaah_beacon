@@ -1,20 +1,24 @@
 import type L from 'leaflet';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { BeaconAction } from './components/BeaconDetailDrawer';
+import { LoaderCircle, LocateFixed, LocateOff, Plus } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { BeaconAction } from './components/BeaconDetails';
 import type { BeaconFormValues, PinSource } from './components/CreateBeaconModal';
-import { FloatingActionBar, type View } from './components/FloatingActionBar';
+import { HomeSheet, sheetHeightCss } from './components/HomeSheet';
 import { lazyPart } from './components/lazyPart';
 import { MapView } from './components/MapView';
-import { NavigationBar, type SalahFilter } from './components/NavigationBar';
-import { Banner, BannerButton, StatusPill, Toast, type Status, type ToastMessage } from './components/Overlays';
+import { NearbyList, type ListStatus, type SalahFilter } from './components/NearbyList';
+import { Banner, BannerButton, Toast, type ToastMessage } from './components/Overlays';
+import { TopBar } from './components/TopBar';
 import { lastView, startArea, startView } from './early';
 import { useAuth } from './hooks/useAuth';
 import { isPendingId, useBeacons } from './hooks/useBeacons';
 import { useEvent } from './hooks/useEvent';
 import { useGeolocation } from './hooks/useGeolocation';
+import { useMedia } from './hooks/useMedia';
 import { useNowAt } from './hooks/useNow';
 import { useOnline } from './hooks/useOnline';
 import { useTheme } from './hooks/useTheme';
+import { useViewport } from './hooks/useViewport';
 import { accountsAvailable } from './lib/account';
 import { nextArea } from './lib/area';
 import { beaconApi, isDemoMode } from './lib/beacons';
@@ -27,6 +31,7 @@ import { nearby, nearbyOrigin } from './lib/nearby';
 import { qiblaBearing } from './lib/qibla';
 import type { ReportReason } from './lib/reports';
 import { shareBeacon, syncBeaconUrl } from './lib/share';
+import { coveredMap, DETAILS_CARD_QUERY, PANEL_QUERY, sheetHeights, visibleCentreOffset, type SheetPosition } from './lib/sheet';
 import { hideShell } from './lib/shell';
 import { formatClock, getStatus, isFriday, statusMoments } from './lib/time';
 import type { Beacon, Coords, Prayer, PrayerChanges } from './lib/types';
@@ -34,10 +39,9 @@ import { beaconIdFromUrl } from './lib/url';
 
 // Everything the first screen doesn't show is downloaded when it's opened.
 const AccountSheet = lazyPart(() => import('./components/AccountSheet').then((m) => m.AccountSheet));
-const BeaconDetailDrawer = lazyPart(() => import('./components/BeaconDetailDrawer').then((m) => m.BeaconDetailDrawer));
+const BeaconDetails = lazyPart(() => import('./components/BeaconDetails').then((m) => m.BeaconDetails));
 const CreateBeaconModal = lazyPart(() => import('./components/CreateBeaconModal').then((m) => m.CreateBeaconModal));
 const InstallNudge = lazyPart(() => import('./components/InstallNudge').then((m) => m.InstallNudge));
-const ListView = lazyPart(() => import('./components/ListView').then((m) => m.ListView));
 const MyJamaahsSheet = lazyPart(() => import('./components/MyJamaahsSheet').then((m) => m.MyJamaahsSheet));
 const WelcomeSheet = lazyPart(() => import('./components/WelcomeSheet').then((m) => m.WelcomeSheet));
 
@@ -58,25 +62,11 @@ interface Draft {
 }
 
 const FOCUS_ZOOM = 17;
-// BottomSheet becomes a left side panel from Tailwind's `sm` breakpoint.
-const WIDE_SCREEN_PX = 640;
 const QIBLA_LINE_MID_PX = 75;
-// Pins are drawn above their point; centre the pin's body (about 20px up), not its tip.
-const PIN_BODY_NUDGE: [number, number] = [0, -20];
+// Pins are drawn above their point; centre the label (about 24px up), not its tip.
+const PIN_BODY_NUDGE: [number, number] = [0, -24];
 
-/** Centre of the map area not covered by the header or an open sheet, in screen pixels. */
-function visibleCentre(width: number, height: number) {
-  const header = document.querySelector('header')?.getBoundingClientRect();
-  const sheet = document.querySelector('[data-sheet]:not([hidden]) > div')?.getBoundingClientRect();
-  let [left, right, top, bottom] = [0, width, header?.bottom ?? 0, height];
-  if (sheet) {
-    if (width >= WIDE_SCREEN_PX) left = sheet.right;
-    else bottom = sheet.top;
-  }
-  return { x: (left + right) / 2, y: (top + Math.max(bottom, top + 80)) / 2 };
-}
-
-/** Runs after the next paint, so a sheet that's just been opened can be measured. */
+/** Runs after the next paint, so what's just been opened is in place. */
 const afterPaint = (fn: () => void) => requestAnimationFrame(() => requestAnimationFrame(fn));
 
 /** Whether `flag` has ever been true: keeps a sheet (and what was typed in it) once it's been opened. */
@@ -127,6 +117,14 @@ export default function App() {
   const [panel, setPanel] = useState<'account' | 'mine' | null>(null);
   const theme = useTheme();
   const online = useOnline();
+  const panelLayout = useMedia(PANEL_QUERY);
+  const detailsCardLayout = useMedia(DETAILS_CARD_QUERY);
+  const viewport = useViewport();
+  const [position, setPosition] = useState<SheetPosition>('half');
+  /** Where the sheet goes back to when the details close. */
+  const positionBefore = useRef<SheetPosition>('half');
+  const positionRef = useRef(position);
+  positionRef.current = position;
   const [centre, setCentre] = useState<Coords>(startView.centre);
   const [area, setArea] = useState(startArea);
   /** Set while the form is editing an existing beacon rather than creating one. */
@@ -174,12 +172,11 @@ export default function App() {
       );
     },
   });
-  // Moves on when a beacon starts or ends; the drawer runs its own countdown.
+  // Moves on when a beacon starts or ends; the pins, list and details run their own countdowns.
   const now = useNowAt(beacons.flatMap(statusMoments), beacons);
 
   const [map, setMap] = useState<L.Map | null>(null);
   const [mode, setMode] = useState<Mode>('browse');
-  const [view, setView] = useState<View>('map');
   const [filter, setFilter] = useState<SalahFilter>('All');
   const [manualLocation, setManualLocation] = useState<Coords | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -206,8 +203,36 @@ export default function App() {
   );
   const { from: origin, elsewhere } = useMemo(() => nearbyOrigin(userLocation, centre), [userLocation, centre]);
   const near = useMemo(() => nearby(visible, origin), [visible, origin]);
-  const nearCount = useMemo(() => (filter === 'All' ? near : nearby(live, origin)).beacons.length, [filter, near, live, origin]);
+  const heights = useMemo(() => sheetHeights(viewport.height, viewport.rem, selected !== null && !panelLayout), [viewport, selected, panelLayout]);
+
+  /** From the middle of the map to the middle of the part that isn't behind anything, in pixels. */
+  const visibleOffset = useEvent((size: { x: number; y: number }) => {
+    // The host form and account sheets are as tall as what's in them, so they're measured.
+    const other = panelLayout ? null : document.querySelector('[data-sheet]:not([hidden]) > div');
+    const sheet = other ? viewport.height - other.getBoundingClientRect().top : mode === 'browse' ? heights[position] : 0;
+    const covered = coveredMap({
+      viewport: viewport.height,
+      rem: viewport.rem,
+      panel: panelLayout,
+      detailsCard: detailsCardLayout && selected !== null && mode === 'browse',
+      sheet,
+    });
+    return visibleCentreOffset(size.x, size.y, covered);
+  });
+
   const editing = editingId ? beacons.find((b) => b.id === editingId) : undefined;
+
+  /**
+   * The map centre that puts `coords` (shifted by `nudgePx` on screen) in the middle of the part
+   * of the map that isn't covered: above the sheet on phones, beside the details on wide screens.
+   */
+  const centreBeside = useCallback(
+    (on: L.Map, coords: Coords, zoom: number, [nudgeX, nudgeY]: [number, number] = [0, 0]) => {
+      const [x, y] = visibleOffset(on.getSize());
+      return on.unproject(on.project(coords, zoom).add([nudgeX - x, nudgeY - y]), zoom);
+    },
+    [visibleOffset],
+  );
 
   // Centre on the first GPS fix only; later fixes just move the blue dot. A deep link wins.
   const centredOnUser = useRef(deepLinkId.current !== null);
@@ -215,26 +240,33 @@ export default function App() {
   useEffect(() => {
     if (map && geo.coords && !centredOnUser.current) {
       centredOnUser.current = true;
-      map.setView(geo.coords, 16);
+      map.setView(centreBeside(map, geo.coords, 16), 16);
     }
-  }, [map, geo.coords]);
+  }, [map, geo.coords, centreBeside]);
 
-  const handleMove = useCallback((moved: L.Map) => {
-    const { lat, lng } = moved.getCenter().wrap();
-    const b = moved.getBounds();
-    const here: Coords = [lat, lng];
-    const bounds = { south: b.getSouth(), north: b.getNorth(), west: b.getWest(), east: b.getEast() };
-    setCentre(here);
-    setArea((current) => nextArea(current, here, bounds));
-    saveLastView({ centre: here, zoom: moved.getZoom() });
-  }, []);
+  const handleMove = useCallback(
+    (moved: L.Map) => {
+      // "Here" is the middle of what can be seen, not of the map behind the sheet.
+      const [x, y] = visibleOffset(moved.getSize());
+      const { lat, lng } = moved.unproject(moved.project(moved.getCenter()).add([x, y])).wrap();
+      const b = moved.getBounds();
+      const here: Coords = [lat, lng];
+      const bounds = { south: b.getSouth(), north: b.getNorth(), west: b.getWest(), east: b.getEast() };
+      setCentre(here);
+      setArea((current) => nextArea(current, here, bounds));
+      saveLastView({ centre: here, zoom: moved.getZoom() });
+    },
+    [visibleOffset],
+  );
 
   const handleReady = useCallback(
     (ready: L.Map | null) => {
       setMap(ready);
-      if (ready) handleMove(ready);
+      if (!ready) return;
+      ready.setView(centreBeside(ready, startView.centre, startView.zoom), startView.zoom, { animate: false });
+      handleMove(ready);
     },
-    [handleMove],
+    [handleMove, centreBeside],
   );
 
   useLayoutEffect(hideShell, []);
@@ -243,7 +275,7 @@ export default function App() {
       whenIdle(() => {
         beaconApi.track('app_open');
         // The most likely next tap.
-        void preload(BeaconDetailDrawer);
+        void preload(BeaconDetails);
       }),
     [],
   );
@@ -263,31 +295,20 @@ export default function App() {
     return () => clearTimeout(id);
   }, [confirmId]);
 
-  /**
-   * The map centre that puts `coords` (shifted by `nudgePx` on screen) in the middle of the
-   * uncovered area: above the sheet on phones, beside it on wide screens.
-   */
-  const centreBeside = useCallback(
-    (coords: Coords, zoom: number, nudgePx: [number, number] = [0, 0]) => {
-      if (!map) return coords;
-      const size = map.getSize();
-      const target = visibleCentre(size.x, size.y);
-      const point = map.project(coords, zoom).add(nudgePx);
-      return map.unproject(point.subtract([target.x - size.x / 2, target.y - size.y / 2]), zoom);
-    },
-    [map],
-  );
-
   const focusBeacon = useCallback(
     (beacon: Beacon) => {
       setPanel(null);
-      setSelectedId(beacon.id);
+      setSelectedId((current) => {
+        if (current === null) positionBefore.current = positionRef.current;
+        return beacon.id;
+      });
+      setPosition('half');
       if (!map) return;
       const zoom = Math.max(map.getZoom(), 16);
-      // Wait for the drawer to render so its size is known.
-      void preload(BeaconDetailDrawer).then(() =>
+      // Move once the details are showing, so the two don't compete.
+      void preload(BeaconDetails).then(() =>
         afterPaint(() =>
-          map.flyTo(centreBeside([beacon.latitude, beacon.longitude], zoom, PIN_BODY_NUDGE), zoom, { duration: 0.5 }),
+          map.flyTo(centreBeside(map, [beacon.latitude, beacon.longitude], zoom, PIN_BODY_NUDGE), zoom, { duration: 0.5 }),
         ),
       );
     },
@@ -302,7 +323,7 @@ export default function App() {
     const bearing = (qiblaBearing([beacon.latitude, beacon.longitude]) * Math.PI) / 180;
     const nudge: [number, number] = [Math.sin(bearing) * QIBLA_LINE_MID_PX, -Math.cos(bearing) * QIBLA_LINE_MID_PX];
     const zoom = map.getZoom();
-    map.flyTo(centreBeside([beacon.latitude, beacon.longitude], zoom, nudge), zoom, { duration: 0.4 });
+    map.flyTo(centreBeside(map, [beacon.latitude, beacon.longitude], zoom, nudge), zoom, { duration: 0.4 });
   };
 
   useEffect(() => {
@@ -316,16 +337,30 @@ export default function App() {
     } else {
       notify('error', "That jama'ah has ended or was cancelled.");
       syncBeaconUrl(null);
-      if (geo.coords) map.setView(geo.coords, 16);
+      if (geo.coords) map.setView(centreBeside(map, geo.coords, 16), 16);
       else centredOnUser.current = false;
     }
-  }, [map, loadState, live, focusBeacon, notify, geo.coords]);
+  }, [map, loadState, live, focusBeacon, centreBeside, notify, geo.coords]);
 
   // Keep the address bar shareable; skipped until any deep link has been handled.
   useEffect(() => {
     if (deepLinkId.current) return;
     syncBeaconUrl(selectedId && !isPendingId(selectedId) ? selectedId : null);
   }, [selectedId]);
+
+  const closeDetails = useEvent(() => {
+    const id = selectedId;
+    setSelectedId(null);
+    if (!id) return;
+    setPosition(positionBefore.current);
+    // Back to its row, for keyboards and screen readers.
+    afterPaint(() => document.querySelector<HTMLElement>(`[data-beacon="${id}"]`)?.focus({ preventScroll: true }));
+  });
+
+  const changePosition = (next: SheetPosition) => {
+    if (next === 'full' && !selectedId) beaconApi.track('list_open');
+    setPosition(next);
+  };
 
   const handleDraftMove = useCallback((coords: Coords) => setDraft({ coords, source: 'adjusted' }), []);
   const handleMapClick = useEvent((coords: Coords) => {
@@ -336,30 +371,17 @@ export default function App() {
     } else if (mode === 'adjust-pin') {
       setDraft({ coords, source: 'adjusted' });
     } else if (mode === 'browse') {
-      setSelectedId(null);
+      closeDetails();
     }
   });
 
   const handleLocate = () => {
     if (userLocation) {
-      map?.flyTo(userLocation, 16, { duration: 0.6 });
+      map?.flyTo(centreBeside(map, userLocation, 16), 16, { duration: 0.6 });
     } else {
       setSelectedId(null);
       setMode('set-location');
     }
-  };
-
-  const toggleView = () => {
-    setSelectedId(null);
-    setView((v) => {
-      if (v === 'map') beaconApi.track('list_open');
-      return v === 'map' ? 'list' : 'map';
-    });
-  };
-
-  const selectFromList = (beacon: Beacon) => {
-    setView('map');
-    focusBeacon(beacon);
   };
 
   /** Photos upload after the beacon itself is saved; a failure here doesn't undo the beacon. */
@@ -375,7 +397,6 @@ export default function App() {
 
   const openCreate = () => {
     setPanel(null);
-    setView('map');
     setSelectedId(null);
     setSubmitError(null);
     if (editingId) {
@@ -389,7 +410,7 @@ export default function App() {
       setDraft({ coords, source: geo.coords ? 'gps' : manualLocation ? 'manual' : 'map' });
       if (map) {
         const zoom = Math.max(map.getZoom(), 16);
-        void preload(CreateBeaconModal).then(() => afterPaint(() => map.setView(centreBeside(coords, zoom), zoom)));
+        void preload(CreateBeaconModal).then(() => afterPaint(() => map.setView(centreBeside(map, coords, zoom), zoom)));
       }
     }
     setMode('create');
@@ -525,7 +546,6 @@ export default function App() {
     }
   };
 
-  const closeDrawer = useCallback(() => setSelectedId(null), []);
   const closePanel = useCallback(() => setPanel(null), []);
 
   // Account panels replace whatever sheet is open (the host form keeps its state, just hidden).
@@ -537,69 +557,82 @@ export default function App() {
 
   const openFromMine = (beacon: Prayer) => {
     setPanel(null);
-    setView('map');
     // It may be somewhere that hasn't been loaded.
     addBeacon(beacon);
     focusBeacon(beacon);
   };
 
-  const showLocationBanner = mode === 'browse' && view === 'map' && locationOff && !manualLocation && !locationBannerDismissed;
-  const status = ((): Status | null => {
-    if (mode !== 'browse' || selected) return null;
+  const showLocationBanner = mode === 'browse' && !selected && locationOff && !manualLocation && !locationBannerDismissed;
+  const status = ((): ListStatus | null => {
     if (!online) return 'offline';
     if (loadState === 'error') return 'error';
-    if (view === 'list') return null;
     if (loadState === 'loading') return visible.length === 0 ? 'loading' : null;
     if (truncated) return 'truncated';
     return near.beacons.length === 0 ? 'empty' : null;
   })();
-  const headline = !online
-    ? 'Offline'
-    : loadState === 'loading' && updatedAt === null
-      ? 'Loading…'
-      : `${nearCount || 'None'} ${elsewhere ? 'in this area' : 'nearby'}${nearCount ? '' : ' right now'}`;
+  const locateLabel = userLocation ? 'Centre on my location' : 'Set my location';
+  // Before the list on phones and narrow tablets, beside the map where there's room.
+  const detailsInSheet = selected !== null && !detailsCardLayout;
+  // Fully open, the sheet simply covers the map's buttons.
+  const bottomInset = mode === 'browse' && position !== 'full' ? sheetHeightCss(position, heights) : '0px';
+
+  const details = selected && mode === 'browse' && (
+    <BeaconDetails
+      card={detailsCardLayout}
+      beacon={selected}
+      offline={!online}
+      membership={roleFor(selected)}
+      hostsRegular={Boolean(
+        selected.regular_id && (getRegularHosts()[selected.regular_id] || (auth.userId && roleFor(selected)?.role === 'host')),
+      )}
+      busy={busy?.id === selected.id ? busy.action : null}
+      userLocation={userLocation}
+      qiblaOnMap={qiblaFor === selected.id}
+      onToggleQibla={() => toggleQibla(selected)}
+      onJoin={handleJoin}
+      onLeave={handleLeave}
+      onCancel={handleCancel}
+      onDelay={handleDelay}
+      onEdit={openEdit}
+      onStopRegular={(regularId) => handleStopRegular(selected.id, regularId)}
+      onShare={handleShare}
+      onReport={handleReport}
+      onClose={closeDetails}
+    />
+  );
 
   const accountOpened = useEver(panel === 'account');
   const mineOpened = useEver(panel === 'mine');
 
   return (
-    <div className={`fixed inset-0 bg-slate-100 dark:bg-slate-950 ${view === 'list' ? 'map-covered' : ''}`}>
-      <MapView
-        start={startView}
-        beacons={visible}
-        now={now}
-        selectedId={selectedId}
-        confirmId={confirmId}
-        userLocation={userLocation}
-        userAccuracy={geo.coords ? geo.accuracy : null}
-        draftLocation={mode === 'create' || mode === 'adjust-pin' ? (draft?.coords ?? null) : null}
-        qiblaFrom={qiblaFrom}
-        onReady={handleReady}
-        onSelect={focusBeacon}
-        onMapClick={handleMapClick}
-        onMove={handleMove}
-        onDraftMove={handleDraftMove}
-        dark={theme.pref === 'dark'}
-      />
+    <div className="fixed inset-0">
+      <main aria-label="Map" className="absolute inset-0 md:left-panel">
+        <MapView
+          start={startView}
+          beacons={visible}
+          selectedId={selectedId}
+          confirmId={confirmId}
+          userLocation={userLocation}
+          userAccuracy={geo.coords ? geo.accuracy : null}
+          draftLocation={mode === 'create' || mode === 'adjust-pin' ? (draft?.coords ?? null) : null}
+          qiblaFrom={qiblaFrom}
+          onReady={handleReady}
+          onSelect={focusBeacon}
+          onMapClick={handleMapClick}
+          onMove={handleMove}
+          onDraftMove={handleDraftMove}
+          dark={theme.pref === 'dark'}
+          bottomInset={bottomInset}
+          zoomButtons={panelLayout || !selected}
+        />
+      </main>
 
-      <NavigationBar
-        headline={headline}
-        filter={filter}
-        onFilterChange={setFilter}
+      <TopBar
         demo={isDemoMode}
-        showJumuah={isFriday(new Date(now)) || live.some((b) => b.salah_name === 'Jumuah')}
         theme={theme.pref}
         onToggleTheme={theme.toggle}
         onHelp={() => setWelcomeOpen(true)}
-        account={
-          accountsAvailable
-            ? {
-                signedIn: auth.userId !== null,
-                initial: (auth.profile?.display_name ?? auth.email ?? '').trim().charAt(0).toUpperCase() || null,
-                onOpen: openAccount,
-              }
-            : undefined
-        }
+        account={accountsAvailable ? { signedIn: auth.userId !== null, onOpen: openAccount } : undefined}
       />
 
       {showLocationBanner && (
@@ -608,8 +641,8 @@ export default function App() {
           action={<BannerButton onClick={() => setMode('set-location')}>Set location</BannerButton>}
         >
           {lastView
-            ? "Location is off. This is where you last looked."
-            : "Location is off, so we're showing central London."}
+            ? 'Location is off. This is where you last looked.'
+            : 'Location is off. This is central London.'}
         </Banner>
       )}
       {mode === 'set-location' && (
@@ -623,52 +656,62 @@ export default function App() {
         </Banner>
       )}
 
-      {view === 'list' && mode === 'browse' && (
-        <ListView
-          beacons={near.beacons}
-          radiusKm={near.radiusKm}
-          userLocation={userLocation}
-          roleFor={roleFor}
-          onSelect={selectFromList}
-        />
+      {mode === 'browse' && (
+        <button
+          type="button"
+          onClick={handleLocate}
+          aria-label={locateLabel}
+          title={locateLabel}
+          style={{ '--sheet-height': bottomInset } as CSSProperties}
+          className="fixed right-3.5 bottom-[calc(var(--sheet-height)+0.875rem)] z-[1000] grid size-12 place-items-center rounded-full bg-card text-link shadow-float hover:bg-sand md:right-5 md:bottom-5"
+        >
+          {userLocation ? <LocateFixed className="size-5.5" /> : <LocateOff className="size-5.5" />}
+        </button>
       )}
 
-      {status && <StatusPill status={status} updatedAt={updatedAt} onRetry={refresh} />}
-
-      {mode === 'browse' && !selected && (
-        <FloatingActionBar
-          view={view}
-          onToggleView={toggleView}
-          hasLocation={userLocation !== null}
-          publishing={publishing}
-          onLocate={handleLocate}
-          onHost={openCreate}
-        />
+      <HomeSheet position={position} onPosition={changePosition} heights={heights} panel={panelLayout} tucked={mode !== 'browse' || panel !== null}>
+        {/* Stays while the details are open, so it's where they left it. */}
+        <div hidden={detailsInSheet} className="flex min-h-0 flex-1 flex-col">
+          <NearbyList
+            beacons={near.beacons}
+            radiusKm={near.radiusKm}
+            elsewhere={elsewhere}
+            status={status}
+            updatedAt={updatedAt}
+            onRetry={refresh}
+            filter={filter}
+            onFilterChange={setFilter}
+            showJumuah={isFriday(new Date(now)) || live.some((b) => b.salah_name === 'Jumuah')}
+            userLocation={userLocation}
+            selectedId={selectedId}
+            roleFor={roleFor}
+            onSelect={focusBeacon}
+          />
+        </div>
+        {!detailsCardLayout && details}
+      </HomeSheet>
+      {detailsCardLayout && details && (
+        <section
+          aria-labelledby="beacon-title"
+          className="fixed top-5 right-5 z-[1050] flex max-h-[calc(100dvh-13rem)] w-[21.5rem] flex-col overflow-hidden rounded-[1.75rem] bg-paper shadow-2xl"
+        >
+          {details}
+        </section>
       )}
 
-      {selected && mode === 'browse' && (
-        <BeaconDetailDrawer
-          beacon={selected}
-          offline={!online}
-          membership={roleFor(selected)}
-          hostsRegular={Boolean(
-            selected.regular_id &&
-              (getRegularHosts()[selected.regular_id] || (auth.userId && roleFor(selected)?.role === 'host')),
-          )}
-          busy={busy?.id === selected.id ? busy.action : null}
-          userLocation={userLocation}
-          qiblaOnMap={qiblaFor === selected.id}
-          onToggleQibla={() => toggleQibla(selected)}
-          onJoin={handleJoin}
-          onLeave={handleLeave}
-          onCancel={handleCancel}
-          onDelay={handleDelay}
-          onEdit={openEdit}
-          onStopRegular={(regularId) => handleStopRegular(selected.id, regularId)}
-          onShare={handleShare}
-          onReport={handleReport}
-          onClose={closeDrawer}
-        />
+      {/* Always at the bottom of the screen, however far the sheet is open. */}
+      {mode === 'browse' && panel === null && !detailsInSheet && (
+        <div className="fixed inset-x-0 bottom-0 z-[1060] bg-paper px-3.5 pt-2 pb-[max(1.125rem,env(safe-area-inset-bottom))] md:right-auto md:w-panel md:px-5">
+          <button
+            type="button"
+            onClick={openCreate}
+            disabled={publishing}
+            className="flex h-13.5 w-full items-center justify-center gap-2 rounded-[1.125rem] bg-brand text-[1.0625rem] font-semibold text-on-brand transition hover:bg-brand-strong active:scale-[0.98] disabled:opacity-70"
+          >
+            {publishing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Plus className="size-5" strokeWidth={2.6} aria-hidden />}
+            {publishing ? 'Broadcasting…' : "Host a Jama'ah"}
+          </button>
+        </div>
       )}
 
       {/* There's a draft from opening the form until it's published or cancelled, so what's typed survives being tucked away. */}

@@ -1,7 +1,7 @@
 import { Droplets, MapPin, Move, Repeat, TriangleAlert, Users, WifiOff, X } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNow } from '../hooks/useNow';
-import { IQAMAH_OFFSETS, LOOKAHEAD_MINUTES, SALAH_COLORS, SALAH_LABELS, startLabel } from '../lib/config';
+import { IQAMAH_OFFSETS, LOOKAHEAD_MINUTES, SALAH_LABELS, startLabel } from '../lib/config';
 import { getPrayerSettings, METHODS, resetPrayerSettings, savePrayerSettings, type PrayerSettings } from '../lib/prayerSettings';
 import { describeWindow, suggestSalah, timingWarning } from '../lib/prayerTimes';
 import { addMinutes, formatClock, formatDays, isFriday, resolveIqamah, toTimeInput, type IqamahChoice } from '../lib/time';
@@ -164,9 +164,8 @@ export function CreateBeaconModal({
                 type="button"
                 aria-pressed={salah === name}
                 onClick={() => setPicked(name)}
-                style={salah === name ? { backgroundColor: SALAH_COLORS[name] } : undefined}
                 className={`rounded-xl py-2.5 text-sm font-semibold transition ${
-                  salah === name ? 'text-white shadow' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
+                  salah === name ? 'bg-ink text-paper' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
                 }`}
               >
                 {SALAH_LABELS[name]}

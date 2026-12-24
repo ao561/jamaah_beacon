@@ -4,7 +4,7 @@
 export type ThemePref = 'light' | 'dark';
 
 const STORAGE_KEY = 'theme';
-const THEME_COLORS = { light: '#047857', dark: '#0f172a' };
+const THEME_COLORS = { light: '#f8f3ea', dark: '#1e1a15' };
 
 export function getThemePref(): ThemePref {
   try {
