@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { distanceMeters } from '../lib/geo';
 import type { Coords } from '../lib/types';
 
 export type GeoStatus = 'pending' | 'granted' | 'denied' | 'unavailable';
@@ -11,6 +12,8 @@ export interface GeoState {
 }
 
 const PERMISSION_DENIED = 1;
+/** GPS readings wander while standing still; smaller changes than this aren't worth redrawing for. */
+const JITTER_M = 5;
 
 /**
  * Watches the device position once `enabled` (held back during the welcome, so the
@@ -28,11 +31,14 @@ export function useGeolocation(enabled = true): GeoState {
       return;
     }
     const id = navigator.geolocation.watchPosition(
-      (pos) =>
-        setState({
-          status: 'granted',
-          coords: [pos.coords.latitude, pos.coords.longitude],
-          accuracy: pos.coords.accuracy,
+      ({ coords: { latitude, longitude, accuracy } }) =>
+        setState((prev) => {
+          const coords: Coords = [latitude, longitude];
+          const still =
+            prev.coords !== null &&
+            distanceMeters(prev.coords, coords) < JITTER_M &&
+            Math.abs(accuracy - (prev.accuracy ?? Infinity)) < JITTER_M;
+          return still ? prev : { status: 'granted', coords, accuracy };
         }),
       (err) =>
         // A transient error after a good fix shouldn't throw away the last known position.

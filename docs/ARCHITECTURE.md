@@ -6,10 +6,13 @@ Jama'ah Beacon is a single-page React app with no server of its own. Vite builds
 
 | Concern | Where |
 | --- | --- |
-| Data access (Supabase, plus the in-memory demo fallback) | [`src/lib/beacons.ts`](../src/lib/beacons.ts) |
-| Fetching, realtime subscription, optimistic create / join / leave, cancel | [`src/hooks/useBeacons.ts`](../src/hooks/useBeacons.ts) |
+| Data access, plus the in-memory demo fallback | [`src/lib/beacons.ts`](../src/lib/beacons.ts), [`src/lib/api.ts`](../src/lib/api.ts), [`src/lib/demo.ts`](../src/lib/demo.ts) |
+| Fetching, live updates, creating, joining, cancelling | [`src/hooks/useBeacons.ts`](../src/hooks/useBeacons.ts) |
+| Which part of the world is loaded, and what counts as nearby | [`src/lib/area.ts`](../src/lib/area.ts), [`src/lib/nearby.ts`](../src/lib/nearby.ts) |
+| Pins and grouping | [`src/components/MapView.tsx`](../src/components/MapView.tsx), [`src/lib/cluster.ts`](../src/lib/cluster.ts) |
+| Opening fast and offline | [`service-worker.js`](../service-worker.js), [`src/early.ts`](../src/early.ts), [`src/lib/lastSeen.ts`](../src/lib/lastSeen.ts), [`vite.config.ts`](../vite.config.ts) |
 | Host and attendee tokens in `localStorage` | [`src/lib/memberships.ts`](../src/lib/memberships.ts) |
-| Sign-in and account helpers | [`src/lib/account.ts`](../src/lib/account.ts), [`src/hooks/useAuth.ts`](../src/hooks/useAuth.ts) |
+| Sign-in and account helpers | [`src/lib/session.ts`](../src/lib/session.ts), [`src/lib/account.ts`](../src/lib/account.ts), [`src/hooks/useAuth.ts`](../src/hooks/useAuth.ts) |
 | Share links (`?b=<id>`), share sheet, clipboard fallback | [`src/lib/share.ts`](../src/lib/share.ts) |
 | Prayer-time suggestions and warnings | [`src/lib/prayerTimes.ts`](../src/lib/prayerTimes.ts), [`src/lib/prayerSettings.ts`](../src/lib/prayerSettings.ts) |
 | Qibla bearing and live compass | [`src/lib/qibla.ts`](../src/lib/qibla.ts), [`src/hooks/useCompass.ts`](../src/hooks/useCompass.ts) |
@@ -43,7 +46,13 @@ Only the display name is ever public. Emails stay in `auth.users`. `delete_my_ac
 
 **Visibility windows.** Clients fetch beacons whose start time is between 45 minutes ago and 2 hours ahead. A beacon shows as *Upcoming* before its start and *Praying now* afterwards. Its marker hides 10 minutes after the start, or 40 minutes for Jumu'ah, to cover the khutbah.
 
-**Live updates.** Clients subscribe to Supabase Realtime changes on `prayers`. On every connect and reconnect the app refetches to catch anything it missed, and it polls every 60 seconds as a backup.
+**Area.** Only beacons around the part of the map being viewed are loaded: at least 50 km in every direction, snapped to a half-degree grid. Moving around a city doesn't refetch, and the server never learns more than a rough area. A beacon that's open or came from a shared link is loaded wherever it is. At most 500 are loaded, soonest first.
+
+**Live updates.** Clients subscribe to Supabase Realtime changes on `prayers`, filtered to the same area. Deletes can't be filtered, but they only carry an id. On every connect and reconnect the app refetches to catch anything it missed. As a backup it also refetches every 5 minutes, or every minute while live updates aren't arriving. A minute after the app goes into the background it disconnects, and it stops refetching until it's opened again.
+
+**Nearby.** The count, list and empty message cover 2 km around the person, widening to 5, 10 or 25 km until there are at least 3 beacons. If the map has been moved somewhere else, they cover that place instead.
+
+**Confirmation.** Joining and leaving only show as done once the server has answered. A new beacon's pin is faded until it's live. While the phone is offline, those buttons are disabled and say why.
 
 **Cleanup.** A `pg_cron` job (`prune-expired-beacons`) runs hourly. It deletes:
 - beacons more than a day past their start
@@ -67,7 +76,7 @@ Cancelling deletes the row immediately. Deleting a beacon cascades to its tokens
 
 **Link previews.** Chat apps read a shared link's Open Graph tags without running JavaScript. [`middleware.ts`](../middleware.ts), a Vercel Routing Middleware, catches `/?b=<id>`, looks the beacon up with the anon key and serves `index.html` with that beacon's title and description filled in, e.g. "Asr jama'ah at Library, 2nd floor" / "Iqamah 16:15 · 4 going · Wudu nearby". The time is shown in the beacon's own time zone, found from its coordinates. Ended, cancelled or hidden beacons get an "ended" preview; any error falls through to the normal page.
 
-**Map tiles.** [`src/lib/tiles.ts`](../src/lib/tiles.ts) uses MapTiler (`streets-v2`, and `streets-v2-dark` in dark mode) when `VITE_MAPTILER_KEY` is set, and OpenStreetMap's public tiles otherwise, recoloured with a CSS filter in dark mode. The key is public by nature, so restrict it to your domains in the MapTiler dashboard.
+**Map tiles.** [`src/lib/tiles.ts`](../src/lib/tiles.ts) uses CARTO (`voyager`, and `dark_all` in dark mode) when `VITE_CARTO_KEY` is set. After 4 failed images in a row while online, the map switches to MapTiler (`VITE_MAPTILER_KEY`) until the app is reopened. A missing, mistyped or withdrawn CARTO key isn't caught by this, because CARTO then sends images that say "API key required" instead of failing. With neither key it uses OpenStreetMap's public tiles, recoloured with a CSS filter in dark mode. Keys are public by nature, so restrict them to your domains in each dashboard, including the preview ones for CARTO (`*.your-project.vercel.app`). CARTO's terms forbid copying its images onto a server, keeping them on a device for more than 30 days, and hiding the credit line.
 
 **Usage stats.** Anonymous daily counters in `private.daily_stats`, filled by database triggers and by a `track_event` function that only accepts a fixed set of event names.
 
@@ -75,19 +84,45 @@ Cancelling deletes the row immediately. Deleting a beacon cascades to its tokens
 
 **Dark mode.** An inline script in `index.html` applies a saved dark theme before first paint.
 
+## Speed and offline
+
+**First visit.** `index.html` contains a placeholder that shows before any code arrives. `early.ts` is built as its own small file, so the first beacons are requested while the main code is still downloading. Sheets, the list and the welcome are separate files, fetched when first opened ([`lazyPart.tsx`](../src/components/lazyPart.tsx)). Supabase's client library is too big for the first screen, so `api.ts` makes plain requests, live updates load once the page is idle, and the sign-in library loads only for people who sign in.
+
+**Repeat visits.** The service worker keeps the app's files on the device and always opens the saved copy. After a deploy, the first visit fetches the new version in the background and the *next* one uses it, so keep database changes compatible with the previous version of the app. The last map position and beacons are kept in `localStorage`, so there are pins before the network answers. Map images are left to the browser's normal cache.
+
+**To switch the service worker off**, deploy a `sw.js` that calls `self.registration.unregister()`. Just removing the file leaves it running on people's phones.
+
+**Smoothness.** Only pins on or near the screen are drawn. Overlapping ones are grouped, except when zoomed in to street level, where only crowds of six or more are. The map re-renders when a beacon changes, starts or ends, not on a timer.
+
 ## Testing and monitoring
 
 **Tests.** [Vitest](https://vitest.dev) tests sit next to the code they cover (`*.test.ts`): beacon status rules, countdowns and time parsing, prayer-time suggestions and warnings, qibla bearings against published values, and the link-preview middleware. `npm run build` runs the type check and tests before building, and Vercel deploys with `npm run build`, so a failing test stops a deploy and the live site stays on the last good version. The [CI workflow](../.github/workflows/ci.yml) runs the same build on every push and pull request.
 
 **Middleware must stay self-contained.** Vercel runs [`middleware.ts`](../middleware.ts) on its own in Node, not bundled with the app, so it can only import npm packages (and types). A relative import from `src/` once took the whole site down. `middleware.test.ts` transpiles the file and loads it in a separate Node process the same way, so that mistake fails the build instead.
 
-**Crash reports.** With `VITE_SENTRY_DSN` set, [`src/lib/monitoring.ts`](../src/lib/monitoring.ts) sends uncaught errors and React render crashes to Sentry. Errors only: no session replay or performance tracing, and no user info, cookies, headers, request bodies, query parameters or local variables. URL fragments are stripped, because Google sign-in returns session tokens there. Vercel builds upload source maps to Sentry (via `@sentry/vite-plugin`, when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are set) and then delete them, so reports show real file names and lines without the maps being published. If rendering crashes, a "Something went wrong" screen with a Reload button replaces the blank page.
+**Crash reports.** With `VITE_SENTRY_DSN` set, [`src/lib/monitoring.ts`](../src/lib/monitoring.ts) sends uncaught errors and React render crashes to Sentry. Sentry itself is only downloaded when the first error happens, so reports don't show what led up to that error, and Sentry can't work out a crash-free rate. Compare its error count with `app_open` in `private.daily_stats` instead. Errors only: no session replay or performance tracing, and no user info, cookies, headers, request bodies, query parameters or local variables. URL fragments are stripped, because Google sign-in returns session tokens there. Vercel builds upload source maps to Sentry (via `@sentry/vite-plugin`, when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are set) and then delete them, so reports show real file names and lines without the maps being published. If rendering crashes, a "Something went wrong" screen with a Reload button replaces the blank page.
+
+**Speed.** `npm run bench` measures loading and smoothness in Chrome against a local stand-in for the services. [bench/README.md](../bench/README.md) has the Phase 1 numbers to compare with.
 
 **Uptime.** An external monitor fetches the home page and an unknown beacon link every few minutes. The second only says "has ended or was cancelled" when the middleware and Supabase both work, so it checks all three.
 
+## Free-tier limits
+
+Limits as published in December 2026. Check usage monthly, and weekly once anything passes half.
+
+| Service | Free limit | What uses it | At the limit |
+| --- | --- | --- | --- |
+| CARTO (main map) | 5 million requests a month for non-commercial use, 1 million for commercial | One per map image: about 12 for a first visit, and more as the map moves | They may slow or block requests, and MapTiler takes over. For non-commercial use, [ask them](mailto:support-basemaps@carto.com) for a higher limit first |
+| MapTiler (backup map) | 100,000 requests a month | Each map image counts as 4. Only used when CARTO fails | Maps stop until next month |
+| Supabase live updates | 200 people connected at once, 2 million messages a month | One connection per open app; one message per change per person in that area | New connections are refused; the app falls back to refetching every minute |
+| Supabase data | 5 GB sent a month, 500 MB stored | Loading beacons and photos | See Supabase's billing page |
+| Supabase activity | Paused after a week without use | | The app can't load anything until it's resumed |
+| Vercel | 100 GB and 1 million requests a month | About 170 KB for a first visit, almost nothing after | See Vercel's usage page |
+| Sentry | 5,000 errors a month | Crashes | Later reports are dropped |
+
+**Maps.** Assuming 12 to 50 map images a visit, CARTO's non-commercial allowance covers at least 100,000 visits a month, against 2,000 to 6,000 on MapTiler alone. CARTO's [terms](https://carto.com/legal/basemap-terms/) count an app as commercial if it charges, earns money (ads included) or is run by a business. If that changes, tell them. They can also withdraw free access at any time without notice, which is why MapTiler stays set up. If both fall through, [OpenFreeMap](https://openfreemap.org) has no limits, but needs a much larger map library.
+
 ## Scaling notes
 
-- **Map tiles.** MapTiler's free plan has a monthly request quota. Tiles are 512 px, a quarter of the requests of 256 px ones; watch usage in the MapTiler dashboard and upgrade if it runs close.
-- **Global fetch.** Every active beacon worldwide is fetched. Add a bounding-box filter and a composite index once there's traffic in more than one city.
 - **Photos.** At larger scale, move photos to Supabase Storage with a cleanup function.
-- **Offline.** There's no service worker, since the app needs live data anyway.
+- **Deletes.** Every connected client hears about every deleted beacon. If that starts to use up live-update messages, send changes with Realtime Broadcast, one topic per area.

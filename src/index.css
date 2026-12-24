@@ -156,6 +156,26 @@ body {
   text-align: center;
 }
 
+.beacon-group {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  background: #047857;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* At least one of them is praying now. */
+.beacon-group.live {
+  outline: 3px solid #f59e0b;
+}
+
 .beacon-ring {
   position: absolute;
   inset: -10px;
@@ -209,6 +229,18 @@ body {
   z-index: -1;
 }
 
+/* Leaflet's buttons sit above the list otherwise. */
+.map-covered .leaflet-control-container {
+  display: none;
+}
+
+/* Nobody's watching these while the map is moving or covered, and they cost frames. */
+.leaflet-dragging .beacon-ring,
+.map-covered .beacon-ring,
+.map-covered .user-dot::before {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .beacon-ring,
   .user-dot::before {
@@ -220,6 +252,10 @@ body {
 .dark .beacon-pin {
   border-color: var(--color-slate-100);
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.6);
+}
+
+.dark .beacon-group {
+  border-color: var(--color-slate-100);
 }
 
 .dark .beacon-count {

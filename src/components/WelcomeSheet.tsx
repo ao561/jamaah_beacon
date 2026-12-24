@@ -21,7 +21,7 @@ const STEPS: Step[] = [
           See congregational prayers happening near you in the next 2 hours: in offices, libraries, parks and stations.
         </p>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          No sign-up. Your location stays on your phone unless you host.
+          No sign-up. Your exact location stays on your phone unless you host.
         </p>
       </>
     ),

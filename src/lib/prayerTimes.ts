@@ -1,7 +1,7 @@
 import { CalculationMethod, Coordinates, HighLatitudeRule, Madhab, PrayerTimes } from 'adhan';
 import { SALAH_LABELS } from './config';
 import { METHODS, type PrayerSettings } from './prayerSettings';
-import { formatClock } from './time';
+import { formatClock, isFriday } from './time';
 import type { Coords, SalahName } from './types';
 
 // Methods and madhabs disagree by up to ~40 minutes, so these times only drive
@@ -44,8 +44,6 @@ function dayTimes([lat, lng]: Coords, date: Date, settings: PrayerSettings): Day
     isha: standard.isha,
   };
 }
-
-export const isFriday = (date: Date) => date.getDay() === 5;
 
 /** The prayer whose time contains `at`, or the next one if `at` falls in a gap (e.g. mid-morning). */
 export function suggestSalah(coords: Coords, at: Date, settings: PrayerSettings): SalahName {

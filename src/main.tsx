@@ -1,19 +1,24 @@
-import { ErrorBoundary } from '@sentry/react';
+import './early';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'leaflet/dist/leaflet.css';
 import './index.css';
 import App from './App';
-import { CrashScreen } from './components/CrashScreen';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { whenIdle } from './lib/idle';
 import { initMonitoring } from './lib/monitoring';
 
 initMonitoring();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {/* Reports the crash (when monitoring is on) and shows a way back instead of a blank page. */}
-    <ErrorBoundary fallback={<CrashScreen />}>
+    <ErrorBoundary>
       <App />
     </ErrorBoundary>
   </StrictMode>,
 );
+
+// Keeps the app on the device, so it opens instantly and offline (see service-worker.js).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  whenIdle(() => navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('Offline support is unavailable', err)));
+}

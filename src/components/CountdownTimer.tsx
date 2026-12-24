@@ -1,3 +1,4 @@
+import { useNow } from '../hooks/useNow';
 import { startLabel } from '../lib/config';
 import { formatClock, formatCountdown, msUntil, type BeaconStatus } from '../lib/time';
 import type { SalahName } from '../lib/types';
@@ -6,10 +7,10 @@ interface Props {
   iqamahTime: string;
   salah: SalahName;
   status: BeaconStatus;
-  now: number;
 }
 
-export function CountdownTimer({ iqamahTime, salah, status, now }: Props) {
+export function CountdownTimer({ iqamahTime, salah, status }: Props) {
+  const now = useNow(1000);
   const remaining = msUntil(iqamahTime, now);
   const tone =
     status === 'upcoming' ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : status === 'in_progress' ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400';

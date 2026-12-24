@@ -1,18 +1,12 @@
 import { SALAH_LABELS, startLabel } from './config';
 import { formatClock } from './time';
 import type { Prayer } from './types';
-
-export const BEACON_PARAM = 'b';
+import { BEACON_PARAM } from './url';
 
 export function beaconUrl(id: string): string {
   const url = new URL(window.location.origin + window.location.pathname);
   url.searchParams.set(BEACON_PARAM, id);
   return url.toString();
-}
-
-/** The beacon id in the page URL, if the app was opened from a shared link. */
-export function beaconIdFromUrl(): string | null {
-  return new URLSearchParams(window.location.search).get(BEACON_PARAM);
 }
 
 /** Keeps the address bar pointing at the open beacon, so it can be copied as-is. */

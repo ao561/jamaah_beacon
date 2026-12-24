@@ -1,12 +1,12 @@
-import { BadgeCheck, Check, Flag, LoaderCircle, MapPin, Navigation, Pencil, Repeat, Share2, Users, X } from 'lucide-react';
+import { BadgeCheck, Check, Flag, LoaderCircle, MapPin, Navigation, Pencil, Repeat, Share2, Users, WifiOff, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useNow } from '../hooks/useNow';
+import { useNowAt } from '../hooks/useNow';
 import { usePhoto } from '../hooks/usePhoto';
 import { SALAH_COLORS, SALAH_LABELS } from '../lib/config';
 import { distanceMeters, formatDistance, walkingDirectionsUrl } from '../lib/geo';
 import type { Membership } from '../lib/memberships';
 import { REPORT_REASONS, type ReportReason } from '../lib/reports';
-import { formatClock, formatDays, getStatus, msUntil, type BeaconStatus } from '../lib/time';
+import { formatClock, formatDays, getStatus, msUntil, statusMoments, type BeaconStatus } from '../lib/time';
 import type { Beacon, Coords } from '../lib/types';
 import { BottomSheet } from './BottomSheet';
 import { CountdownTimer } from './CountdownTimer';
@@ -21,7 +21,9 @@ export type BeaconAction = 'join' | 'leave' | 'cancel' | 'report' | 'delay' | 's
 const DELAY_OPTIONS = [5, 10] as const;
 
 interface Props {
-  beacon: Beacon | null;
+  beacon: Beacon;
+  /** Joining and changing things have to wait for a connection. */
+  offline: boolean;
   membership: Membership | undefined;
   /** This device hosts the regular prayer the beacon came from, so it can stop future days. */
   hostsRegular: boolean;
@@ -41,18 +43,16 @@ interface Props {
 }
 
 export function BeaconDetailDrawer({ beacon, ...rest }: Props) {
-  const now = useNow(1000);
-
   return (
-    <BottomSheet open={beacon !== null} onClose={rest.onClose} labelledBy="beacon-title">
-      {beacon && <DrawerBody key={beacon.id} beacon={beacon} now={now} {...rest} />}
+    <BottomSheet open onClose={rest.onClose} labelledBy="beacon-title">
+      <DrawerBody key={beacon.id} beacon={beacon} {...rest} />
     </BottomSheet>
   );
 }
 
 function DrawerBody({
   beacon,
-  now,
+  offline,
   membership,
   hostsRegular,
   busy,
@@ -68,7 +68,10 @@ function DrawerBody({
   onShare,
   onReport,
   onClose,
-}: Omit<Props, 'beacon'> & { beacon: Beacon; now: number }) {
+}: Props) {
+  const [starts, ends] = statusMoments(beacon);
+  // Only the countdown ticks every second; the rest changes when the jama'ah starts or ends.
+  const now = useNowAt([starts - STARTING_NOW_MS, starts, ends], beacon);
   const status = getStatus(beacon, now);
   const coords: Coords = [beacon.latitude, beacon.longitude];
   const isHost = membership?.role === 'host';
@@ -90,7 +93,7 @@ function DrawerBody({
             <h2 id="beacon-title" className="text-2xl font-bold text-slate-900 dark:text-slate-100">
               {SALAH_LABELS[beacon.salah_name]}
             </h2>
-            <StatusBadge status={status} startingNow={status === 'upcoming' && msUntil(beacon.iqamah_time, now) <= STARTING_NOW_MS} />
+            <StatusBadge pending={pending} status={status} startingNow={status === 'upcoming' && msUntil(beacon.iqamah_time, now) <= STARTING_NOW_MS} />
             {isHost && (
               <span className="rounded-full bg-slate-900 dark:bg-slate-100 dark:text-slate-900 px-2.5 py-0.5 text-xs font-semibold text-white">You're hosting</span>
             )}
@@ -126,7 +129,7 @@ function DrawerBody({
         </button>
       </div>
 
-      <CountdownTimer iqamahTime={beacon.iqamah_time} salah={beacon.salah_name} status={status} now={now} />
+      <CountdownTimer iqamahTime={beacon.iqamah_time} salah={beacon.salah_name} status={status} />
 
       <div className="flex gap-3">
         <MapPin className="mt-0.5 size-5 shrink-0 text-slate-400 dark:text-slate-500" aria-hidden />
@@ -152,6 +155,15 @@ function DrawerBody({
         </span>
       </div>
 
+      {offline && (
+        <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
+          <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {isHost
+            ? "You're offline. You can change or cancel this once you're back online."
+            : "You're offline, so this may have changed. You can join once you're back online."}
+        </p>
+      )}
+
       <div className="flex gap-2">
         {isHost ? (
           <PrimaryButton onClick={() => onShare(beacon)}>
@@ -164,6 +176,7 @@ function DrawerBody({
               joined={membership !== undefined}
               joining={busy === 'join'}
               ended={status === 'ended'}
+              offline={offline}
               onClick={() => onJoin(beacon.id)}
             />
             <IconButton label="Share" disabled={pending} onClick={() => onShare(beacon)}>
@@ -191,7 +204,7 @@ function DrawerBody({
                 <button
                   key={minutes}
                   type="button"
-                  disabled={busy === 'delay'}
+                  disabled={offline || busy === 'delay'}
                   onClick={() => onDelay(beacon, minutes)}
                   className="rounded-full bg-white dark:bg-slate-900 px-3.5 py-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200 ring-1 ring-slate-200 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50"
                 >
@@ -202,8 +215,9 @@ function DrawerBody({
           )}
           <button
             type="button"
+            disabled={offline}
             onClick={() => onEdit(beacon)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-white dark:bg-slate-900 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-200 ring-1 ring-slate-200 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+            className="disabled:opacity-50 flex w-full items-center justify-center gap-2 rounded-xl bg-white dark:bg-slate-900 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-200 ring-1 ring-slate-200 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
           >
             <Pencil className="size-4" /> Edit details
           </button>
@@ -211,6 +225,7 @@ function DrawerBody({
             label={repeating ? 'Cancel today only' : "Cancel this jama'ah"}
             confirmLabel="Tap again to cancel it for everyone"
             busy={busy === 'cancel'}
+            disabled={offline}
             tone="danger"
             onConfirm={() => onCancel(beacon.id)}
           />
@@ -219,6 +234,7 @@ function DrawerBody({
               label="Stop repeating"
               confirmLabel="Tap again to stop future days"
               busy={busy === 'stop'}
+              disabled={offline}
               tone="danger"
               onConfirm={() => onStopRegular(beacon.regular_id!)}
             />
@@ -230,11 +246,12 @@ function DrawerBody({
           label="Can't make it? Remove me"
           confirmLabel="Tap again to remove your +1"
           busy={busy === 'leave'}
+          disabled={offline}
           tone="neutral"
           onConfirm={() => onLeave(beacon.id)}
         />
       )}
-      {!isHost && !pending && <ReportControl busy={busy === 'report'} onReport={(reason) => onReport(beacon.id, reason)} />}
+      {!isHost && !pending && !offline && <ReportControl busy={busy === 'report'} onReport={(reason) => onReport(beacon.id, reason)} />}
     </div>
   );
 }
@@ -256,6 +273,8 @@ function SpotPhoto({ beacon }: { beacon: Beacon }) {
           alt={`Photo of ${beacon.location_name}`}
           className={expanded ? 'max-h-[70dvh] w-full object-contain' : 'h-full w-full object-cover'}
         />
+      ) : src === null ? (
+        <span className="grid h-44 place-items-center text-sm text-slate-500 dark:text-slate-400">The photo couldn't be loaded.</span>
       ) : (
         <span className="grid h-44 place-items-center">
           <LoaderCircle className="size-5 animate-spin text-slate-400 dark:text-slate-500" />
@@ -302,7 +321,10 @@ function ReportControl({ busy, onReport }: { busy: boolean; onReport: (reason: R
   );
 }
 
-function StatusBadge({ status, startingNow }: { status: BeaconStatus; startingNow: boolean }) {
+function StatusBadge({ pending, status, startingNow }: { pending: boolean; status: BeaconStatus; startingNow: boolean }) {
+  if (pending) {
+    return <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300">Not live yet</span>;
+  }
   if (status === 'in_progress') {
     return <span className="rounded-full bg-amber-100 dark:bg-amber-900/50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-200">Praying now</span>;
   }
@@ -351,10 +373,11 @@ interface JoinButtonProps {
   joined: boolean;
   joining: boolean;
   ended: boolean;
+  offline: boolean;
   onClick: () => void;
 }
 
-function JoinButton({ pending, joined, joining, ended, onClick }: JoinButtonProps) {
+function JoinButton({ pending, joined, joining, ended, offline, onClick }: JoinButtonProps) {
   if (joined && !joining) {
     return (
       <button type="button" disabled className={`${PRIMARY_CLASSES} bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 ring-1 ring-emerald-200 dark:ring-emerald-800`}>
@@ -363,9 +386,9 @@ function JoinButton({ pending, joined, joining, ended, onClick }: JoinButtonProp
     );
   }
   return (
-    <PrimaryButton onClick={onClick} disabled={pending || joining || ended}>
+    <PrimaryButton onClick={onClick} disabled={pending || joining || ended || offline}>
       {(pending || joining) && <LoaderCircle className="size-5 animate-spin" />}
-      {pending ? 'Publishing…' : ended ? 'This jama’ah has ended' : 'Count me in (+1)'}
+      {pending ? 'Publishing…' : ended ? 'This jama’ah has ended' : joining ? 'Adding you…' : 'Count me in (+1)'}
     </PrimaryButton>
   );
 }
@@ -375,12 +398,14 @@ function ConfirmTextButton({
   label,
   confirmLabel,
   busy,
+  disabled,
   tone,
   onConfirm,
 }: {
   label: string;
   confirmLabel: string;
   busy: boolean;
+  disabled: boolean;
   tone: 'danger' | 'neutral';
   onConfirm: () => void;
 }) {
@@ -404,13 +429,13 @@ function ConfirmTextButton({
   return (
     <button
       type="button"
-      disabled={busy}
+      disabled={busy || disabled}
       onClick={() => {
         if (!armed) return setArmed(true);
         setArmed(false);
         onConfirm();
       }}
-      className={`flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition ${color}`}
+      className={`flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition disabled:opacity-50 ${color}`}
     >
       {busy && <LoaderCircle className="size-4 animate-spin" />}
       {armed ? confirmLabel : label}

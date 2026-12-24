@@ -1,8 +1,8 @@
 {
-  // Files that run in Node rather than the browser: Vercel's middleware, its test, and the Vite config.
+  // Files that run in Node rather than the browser: Vercel's middleware, the Vite config, and tests of files outside src.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["middleware.ts", "middleware.test.ts", "vite.config.ts"]
+  "include": ["middleware.ts", "middleware.test.ts", "service-worker.test.ts", "vite.config.ts"]
 }

@@ -27,9 +27,39 @@
           document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0f172a');
         }
       } catch (e) {}
+      // The app's code didn't arrive (weak signal): say so rather than waiting for ever.
+      addEventListener('error', (e) => {
+        const status = document.getElementById('shell-status');
+        if (status && e.target.tagName === 'SCRIPT') {
+          status.innerHTML = 'Couldn\'t load the app. Check your signal and <a href="" class="font-semibold underline">try again</a>.';
+        }
+      }, true);
     </script>
   </head>
   <body>
+    <!-- Shown until the app is running, then removed (src/lib/shell.ts). Looks like its first
+         screen: keep it in step with NavigationBar and StatusPill. -->
+    <div id="shell" class="fixed inset-0 bg-slate-200 dark:bg-slate-800">
+      <div class="px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div class="mx-auto flex h-14 max-w-xl items-center gap-3 rounded-2xl bg-white px-4 shadow-lg ring-1 ring-black/5 dark:bg-slate-900 dark:ring-white/10">
+          <span class="grid size-9 place-items-center rounded-xl bg-emerald-700 text-white">
+            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9" /><path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.5" /><circle cx="12" cy="9" r="2" />
+              <path d="M16.2 4.8c2 2 2.26 5.11.8 7.47" /><path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1" /><path d="M9.5 18h5" /><path d="m8 22 4-11 4 11" />
+            </svg>
+          </span>
+          <div>
+            <p class="text-base leading-tight font-bold">Jama'ah Beacon</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Loading…</p>
+          </div>
+        </div>
+      </div>
+      <div class="fixed inset-x-0 bottom-24 flex justify-center px-4">
+        <p id="shell-status" class="max-w-sm rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-lg ring-1 ring-black/5 dark:bg-slate-900 dark:text-slate-300 dark:ring-white/10">
+          Finding jama'ahs near you…
+        </p>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

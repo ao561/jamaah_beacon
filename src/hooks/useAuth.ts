@@ -1,6 +1,7 @@
-import type { Session } from '@supabase/supabase-js';
+import type { Session } from '@supabase/auth-js';
 import { useCallback, useEffect, useState } from 'react';
-import { getProfile, getSession, onSessionChange, saveProfile, type Profile } from '../lib/account';
+import { getProfile, saveProfile, type Profile } from '../lib/account';
+import { getSession, onSessionChange } from '../lib/session';
 
 export interface AuthState {
   session: Session | null;
@@ -19,11 +20,12 @@ export function useAuth(): AuthState {
   const userId = session?.user.id ?? null;
 
   useEffect(() => {
-    void getSession().then((s) => {
-      setSession(s);
-      setReady(true);
-    });
-    return onSessionChange(setSession);
+    const unsubscribe = onSessionChange(setSession);
+    getSession()
+      .then(setSession)
+      .catch((err) => console.error('Failed to read the session', err))
+      .finally(() => setReady(true));
+    return unsubscribe;
   }, []);
 
   useEffect(() => {

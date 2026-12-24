@@ -13,6 +13,7 @@ Drop a time-limited beacon where you're about to pray, and Muslims nearby can se
 - **Prayer times built in.** The host form suggests the right prayer for the time and warns if it falls outside that prayer's window. It supports 12 calculation methods (Moonsighting Committee by default) and Hanafi or Shafi'i Asr, saved per area. On Fridays it offers Jumu'ah.
 - **Regular jama'ahs.** Running a weekly prayer at your office or campus? Set it to repeat, and a beacon appears automatically on the chosen days.
 - **Qibla direction.** Every beacon shows the qibla from that spot, with a line on the map. On phones it becomes a live compass that tells you when you're facing the qibla.
+- **Quick, even on weak signal.** It opens straight away on repeat visits, and offline it shows the last known beacons with when they were updated.
 - **Map or list.** Browse nearby beacons on the map, or as a list sorted by soonest or nearest.
 - **Share links.** Send a beacon to friends on WhatsApp or anywhere else. The preview shows the prayer, place, time and how many are going, and the link opens straight to it.
 - **Hosts stay in control.** Edit details, push the time back if you're running late, add a photo of the entrance, or cancel.
@@ -26,7 +27,7 @@ Which prayers someone attends can reveal their religion, so the app collects as 
 
 - **No account needed.** Without one, your phone just remembers which beacons you hosted or joined.
 - **Beacons are short-lived.** They leave the map shortly after the prayer starts and are deleted from the database about a day later.
-- **Your location stays on your device.** It's used to centre the map and show distances, and isn't sent to the app's servers. The only location shared is the beacon pin a host chooses to drop.
+- **Your location stays on your device.** It's used to centre the map and show distances. The app's servers only see which wide area (at least 100 km across) the map is showing. The only exact location shared is the beacon pin a host chooses to drop.
 - **Accounts are optional.** If you sign in, only your display name is ever public. You can delete your account and everything linked to it at any time.
 - **Usage stats are anonymous.** They're daily totals only, with no IP addresses, device IDs or cookies.
 
@@ -51,12 +52,14 @@ To connect a real back end:
 
 1. Create a [Supabase](https://supabase.com) project.
 2. Apply the database schema in [`supabase/migrations/`](supabase/migrations/), in filename order.
-3. Copy `.env.example` to `.env.local` and fill in the project URL and anon key (**Project settings → API**). For production, also add a [MapTiler](https://cloud.maptiler.com) API key; without one the map uses OpenStreetMap's public tiles, which are only meant for light use.
+3. Copy `.env.example` to `.env.local` and fill in the project URL and anon key (**Project settings → API**). For production, also add a free [CARTO basemaps](https://carto.com/basemaps/apikey) key, and a [MapTiler](https://cloud.maptiler.com) key as a backup; without either the map uses OpenStreetMap's public tiles, which are only meant for light use.
 4. Restart `npm run dev`.
 
 **Crash reports (optional):** set `VITE_SENTRY_DSN` to a [Sentry](https://sentry.io) project's DSN. Without it nothing is reported.
 
 **Tests:** `npm test` runs the test suite. `npm run build` type checks and runs the tests before building, so a deploy fails rather than shipping a broken build.
+
+**Speed:** `npm run bench` measures loading and smoothness in Chrome. See [bench/README.md](bench/README.md).
 
 **Sign-in (optional):**
 

@@ -1,32 +1,48 @@
 import type L from 'leaflet';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccountSheet } from './components/AccountSheet';
-import { BeaconDetailDrawer, type BeaconAction } from './components/BeaconDetailDrawer';
-import { CreateBeaconModal, type BeaconFormValues, type PinSource } from './components/CreateBeaconModal';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { BeaconAction } from './components/BeaconDetailDrawer';
+import type { BeaconFormValues, PinSource } from './components/CreateBeaconModal';
 import { FloatingActionBar, type View } from './components/FloatingActionBar';
-import { ListView } from './components/ListView';
+import { lazyPart } from './components/lazyPart';
 import { MapView } from './components/MapView';
-import { MyJamaahsSheet } from './components/MyJamaahsSheet';
 import { NavigationBar, type SalahFilter } from './components/NavigationBar';
-import { InstallNudge } from './components/InstallNudge';
-import { Banner, BannerButton, StatusPill, Toast, type ToastMessage } from './components/Overlays';
-import { WelcomeSheet } from './components/WelcomeSheet';
+import { Banner, BannerButton, StatusPill, Toast, type Status, type ToastMessage } from './components/Overlays';
+import { lastView, startArea, startView } from './early';
 import { useAuth } from './hooks/useAuth';
 import { isPendingId, useBeacons } from './hooks/useBeacons';
+import { useEvent } from './hooks/useEvent';
 import { useGeolocation } from './hooks/useGeolocation';
-import { useNow } from './hooks/useNow';
+import { useNowAt } from './hooks/useNow';
+import { useOnline } from './hooks/useOnline';
 import { useTheme } from './hooks/useTheme';
 import { accountsAvailable } from './lib/account';
+import { nextArea } from './lib/area';
 import { beaconApi, isDemoMode } from './lib/beacons';
 import { FALLBACK_CENTER, SALAH_LABELS } from './lib/config';
+import { whenIdle } from './lib/idle';
 import { dismissInstallNudge, hasBeenWelcomed, installNudgeDismissed, installWorthOffering, markWelcomed } from './lib/install';
 import { getRegularHosts, membershipFor } from './lib/memberships';
-import { isFriday } from './lib/prayerTimes';
+import { saveLastView } from './lib/lastSeen';
+import { nearby, nearbyOrigin } from './lib/nearby';
 import { qiblaBearing } from './lib/qibla';
 import type { ReportReason } from './lib/reports';
-import { beaconIdFromUrl, shareBeacon, syncBeaconUrl } from './lib/share';
-import { formatClock, getStatus } from './lib/time';
+import { shareBeacon, syncBeaconUrl } from './lib/share';
+import { hideShell } from './lib/shell';
+import { formatClock, getStatus, isFriday, statusMoments } from './lib/time';
 import type { Beacon, Coords, Prayer, PrayerChanges } from './lib/types';
+import { beaconIdFromUrl } from './lib/url';
+
+// Everything the first screen doesn't show is downloaded when it's opened.
+const AccountSheet = lazyPart(() => import('./components/AccountSheet').then((m) => m.AccountSheet));
+const BeaconDetailDrawer = lazyPart(() => import('./components/BeaconDetailDrawer').then((m) => m.BeaconDetailDrawer));
+const CreateBeaconModal = lazyPart(() => import('./components/CreateBeaconModal').then((m) => m.CreateBeaconModal));
+const InstallNudge = lazyPart(() => import('./components/InstallNudge').then((m) => m.InstallNudge));
+const ListView = lazyPart(() => import('./components/ListView').then((m) => m.ListView));
+const MyJamaahsSheet = lazyPart(() => import('./components/MyJamaahsSheet').then((m) => m.MyJamaahsSheet));
+const WelcomeSheet = lazyPart(() => import('./components/WelcomeSheet').then((m) => m.WelcomeSheet));
+
+/** Fetches a part ahead of time. If that fails, opening it tries again and says so. */
+const preload = (part: { preload: () => Promise<void> }) => part.preload().catch(() => {});
 
 /**
  * browse:       default map
@@ -62,6 +78,14 @@ function visibleCentre(width: number, height: number) {
 
 /** Runs after the next paint, so a sheet that's just been opened can be measured. */
 const afterPaint = (fn: () => void) => requestAnimationFrame(() => requestAnimationFrame(fn));
+
+/** Whether `flag` has ever been true: keeps a sheet (and what was typed in it) once it's been opened. */
+function useEver(flag: boolean): boolean {
+  const ever = useRef(false);
+  if (flag) ever.current = true;
+  return ever.current;
+}
+
 const CONFIRM_PULSE_MS = 5000;
 
 // Supabase errors are plain objects with a message, not Error instances.
@@ -102,11 +126,21 @@ export default function App() {
   const auth = useAuth();
   const [panel, setPanel] = useState<'account' | 'mine' | null>(null);
   const theme = useTheme();
+  const online = useOnline();
+  const [centre, setCentre] = useState<Coords>(startView.centre);
+  const [area, setArea] = useState(startArea);
+  /** Set while the form is editing an existing beacon rather than creating one. */
+  const [editingId, setEditingId] = useState<string | null>(null);
+  // A shared link (?b=<id>) opens that beacon once the first fetch lands.
+  const deepLinkId = useRef(beaconIdFromUrl());
   const {
     beacons,
     loadState,
+    updatedAt,
+    truncated,
     roleFor,
     refresh,
+    addBeacon,
     createBeacon,
     updateBeacon,
     setBeaconPhoto,
@@ -116,16 +150,17 @@ export default function App() {
     cancelBeacon,
     reportBeacon,
   } = useBeacons({
+    area,
+    keepId: selectedId ?? editingId ?? deepLinkId.current,
     userId: auth.userId,
     // Only tell people who were looking at it or planning to go; hosts know what they did.
     onRemoteRemoval: (beacon, reason) => {
       const membership = membershipFor(beacon);
       const label = `${SALAH_LABELS[beacon.salah_name]} at ${beacon.location_name}`;
-      if (reason === 'hidden') {
-        if (membership || beacon.id === selectedId) notify('error', `${label} was removed after reports.`);
-      } else if (membership?.role !== 'host' && (membership || beacon.id === selectedId)) {
-        notify('error', `The host cancelled ${label}.`);
-      }
+      if (!membership && beacon.id !== selectedId) return;
+      if (reason === 'hidden') notify('error', `${label} was removed after reports.`);
+      else if (reason === 'gone') notify('error', `${label} is no longer on.`);
+      else if (membership?.role !== 'host') notify('error', `The host cancelled ${label}.`);
     },
     onRemoteChange: (before, after) => {
       const membership = membershipFor(after);
@@ -139,8 +174,8 @@ export default function App() {
       );
     },
   });
-  // Coarse tick for marker status / auto-hide; the drawer runs its own 1s countdown.
-  const now = useNow(5000);
+  // Moves on when a beacon starts or ends; the drawer runs its own countdown.
+  const now = useNowAt(beacons.flatMap(statusMoments), beacons);
 
   const [map, setMap] = useState<L.Map | null>(null);
   const [mode, setMode] = useState<Mode>('browse');
@@ -148,8 +183,6 @@ export default function App() {
   const [filter, setFilter] = useState<SalahFilter>('All');
   const [manualLocation, setManualLocation] = useState<Coords | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  /** Set while the form is editing an existing beacon rather than creating one. */
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -166,10 +199,16 @@ export default function App() {
   const visible = useMemo(() => (filter === 'All' ? live : live.filter((b) => b.salah_name === filter)), [live, filter]);
   // Looked up in `live` (not `visible`) so changing the filter doesn't close an open drawer.
   const selected = live.find((b) => b.id === selectedId) ?? null;
+  const selectedCoords = selected && qiblaFor === selected.id ? selected : null;
+  const qiblaFrom = useMemo<Coords | null>(
+    () => (selectedCoords ? [selectedCoords.latitude, selectedCoords.longitude] : null),
+    [selectedCoords],
+  );
+  const { from: origin, elsewhere } = useMemo(() => nearbyOrigin(userLocation, centre), [userLocation, centre]);
+  const near = useMemo(() => nearby(visible, origin), [visible, origin]);
+  const nearCount = useMemo(() => (filter === 'All' ? near : nearby(live, origin)).beacons.length, [filter, near, live, origin]);
   const editing = editingId ? beacons.find((b) => b.id === editingId) : undefined;
 
-  // A shared link (?b=<id>) opens that beacon once the first fetch lands.
-  const deepLinkId = useRef(beaconIdFromUrl());
   // Centre on the first GPS fix only; later fixes just move the blue dot. A deep link wins.
   const centredOnUser = useRef(deepLinkId.current !== null);
 
@@ -180,7 +219,34 @@ export default function App() {
     }
   }, [map, geo.coords]);
 
-  useEffect(() => beaconApi.track('app_open'), []);
+  const handleMove = useCallback((moved: L.Map) => {
+    const { lat, lng } = moved.getCenter().wrap();
+    const b = moved.getBounds();
+    const here: Coords = [lat, lng];
+    const bounds = { south: b.getSouth(), north: b.getNorth(), west: b.getWest(), east: b.getEast() };
+    setCentre(here);
+    setArea((current) => nextArea(current, here, bounds));
+    saveLastView({ centre: here, zoom: moved.getZoom() });
+  }, []);
+
+  const handleReady = useCallback(
+    (ready: L.Map | null) => {
+      setMap(ready);
+      if (ready) handleMove(ready);
+    },
+    [handleMove],
+  );
+
+  useLayoutEffect(hideShell, []);
+  useEffect(
+    () =>
+      whenIdle(() => {
+        beaconApi.track('app_open');
+        // The most likely next tap.
+        void preload(BeaconDetailDrawer);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (selectedId && !isPendingId(selectedId)) beaconApi.track('beacon_view');
@@ -219,8 +285,10 @@ export default function App() {
       if (!map) return;
       const zoom = Math.max(map.getZoom(), 16);
       // Wait for the drawer to render so its size is known.
-      afterPaint(() =>
-        map.flyTo(centreBeside([beacon.latitude, beacon.longitude], zoom, PIN_BODY_NUDGE), zoom, { duration: 0.5 }),
+      void preload(BeaconDetailDrawer).then(() =>
+        afterPaint(() =>
+          map.flyTo(centreBeside([beacon.latitude, beacon.longitude], zoom, PIN_BODY_NUDGE), zoom, { duration: 0.5 }),
+        ),
       );
     },
     [map, centreBeside],
@@ -239,9 +307,10 @@ export default function App() {
 
   useEffect(() => {
     const id = deepLinkId.current;
-    if (!id || !map || loadState !== 'ready') return;
-    deepLinkId.current = null;
+    if (!id || !map) return;
     const target = live.find((b) => b.id === id);
+    if (!target && loadState !== 'ready') return;
+    deepLinkId.current = null;
     if (target) {
       focusBeacon(target);
     } else {
@@ -258,7 +327,8 @@ export default function App() {
     syncBeaconUrl(selectedId && !isPendingId(selectedId) ? selectedId : null);
   }, [selectedId]);
 
-  const handleMapClick = (coords: Coords) => {
+  const handleDraftMove = useCallback((coords: Coords) => setDraft({ coords, source: 'adjusted' }), []);
+  const handleMapClick = useEvent((coords: Coords) => {
     if (mode === 'set-location') {
       setManualLocation(coords);
       setMode('browse');
@@ -268,7 +338,7 @@ export default function App() {
     } else if (mode === 'browse') {
       setSelectedId(null);
     }
-  };
+  });
 
   const handleLocate = () => {
     if (userLocation) {
@@ -319,7 +389,7 @@ export default function App() {
       setDraft({ coords, source: geo.coords ? 'gps' : manualLocation ? 'manual' : 'map' });
       if (map) {
         const zoom = Math.max(map.getZoom(), 16);
-        afterPaint(() => map.setView(centreBeside(coords, zoom), zoom));
+        void preload(CreateBeaconModal).then(() => afterPaint(() => map.setView(centreBeside(coords, zoom), zoom)));
       }
     }
     setMode('create');
@@ -468,16 +538,34 @@ export default function App() {
   const openFromMine = (beacon: Prayer) => {
     setPanel(null);
     setView('map');
+    // It may be somewhere that hasn't been loaded.
+    addBeacon(beacon);
     focusBeacon(beacon);
   };
 
   const showLocationBanner = mode === 'browse' && view === 'map' && locationOff && !manualLocation && !locationBannerDismissed;
-  const statusPill =
-    mode !== 'browse' || selected || view === 'list' ? null : loadState === 'loading' ? 'loading' : loadState === 'error' ? 'error' : visible.length === 0 ? 'empty' : null;
+  const status = ((): Status | null => {
+    if (mode !== 'browse' || selected) return null;
+    if (!online) return 'offline';
+    if (loadState === 'error') return 'error';
+    if (view === 'list') return null;
+    if (loadState === 'loading') return visible.length === 0 ? 'loading' : null;
+    if (truncated) return 'truncated';
+    return near.beacons.length === 0 ? 'empty' : null;
+  })();
+  const headline = !online
+    ? 'Offline'
+    : loadState === 'loading' && updatedAt === null
+      ? 'Loading…'
+      : `${nearCount || 'None'} ${elsewhere ? 'in this area' : 'nearby'}${nearCount ? '' : ' right now'}`;
+
+  const accountOpened = useEver(panel === 'account');
+  const mineOpened = useEver(panel === 'mine');
 
   return (
-    <div className="fixed inset-0 bg-slate-100 dark:bg-slate-950">
+    <div className={`fixed inset-0 bg-slate-100 dark:bg-slate-950 ${view === 'list' ? 'map-covered' : ''}`}>
       <MapView
+        start={startView}
         beacons={visible}
         now={now}
         selectedId={selectedId}
@@ -485,16 +573,17 @@ export default function App() {
         userLocation={userLocation}
         userAccuracy={geo.coords ? geo.accuracy : null}
         draftLocation={mode === 'create' || mode === 'adjust-pin' ? (draft?.coords ?? null) : null}
-        qiblaFrom={selected && qiblaFor === selected.id ? [selected.latitude, selected.longitude] : null}
-        onReady={setMap}
+        qiblaFrom={qiblaFrom}
+        onReady={handleReady}
         onSelect={focusBeacon}
         onMapClick={handleMapClick}
-        onDraftMove={(coords) => setDraft({ coords, source: 'adjusted' })}
+        onMove={handleMove}
+        onDraftMove={handleDraftMove}
         dark={theme.pref === 'dark'}
       />
 
       <NavigationBar
-        activeCount={live.length}
+        headline={headline}
         filter={filter}
         onFilterChange={setFilter}
         demo={isDemoMode}
@@ -518,7 +607,9 @@ export default function App() {
           onDismiss={() => setLocationBannerDismissed(true)}
           action={<BannerButton onClick={() => setMode('set-location')}>Set location</BannerButton>}
         >
-          Location is off, so we're showing central London.
+          {lastView
+            ? "Location is off. This is where you last looked."
+            : "Location is off, so we're showing central London."}
         </Banner>
       )}
       {mode === 'set-location' && (
@@ -533,10 +624,16 @@ export default function App() {
       )}
 
       {view === 'list' && mode === 'browse' && (
-        <ListView beacons={visible} now={now} userLocation={userLocation} roleFor={roleFor} onSelect={selectFromList} />
+        <ListView
+          beacons={near.beacons}
+          radiusKm={near.radiusKm}
+          userLocation={userLocation}
+          roleFor={roleFor}
+          onSelect={selectFromList}
+        />
       )}
 
-      {statusPill && <StatusPill state={statusPill} onRetry={refresh} />}
+      {status && <StatusPill status={status} updatedAt={updatedAt} onRetry={refresh} />}
 
       {mode === 'browse' && !selected && (
         <FloatingActionBar
@@ -549,61 +646,72 @@ export default function App() {
         />
       )}
 
-      <BeaconDetailDrawer
-        beacon={mode === 'browse' ? selected : null}
-        membership={selected ? roleFor(selected) : undefined}
-        hostsRegular={Boolean(
-          selected?.regular_id &&
-            (getRegularHosts()[selected.regular_id] || (auth.userId && roleFor(selected)?.role === 'host')),
-        )}
-        busy={selected && busy?.id === selected.id ? busy.action : null}
-        userLocation={userLocation}
-        qiblaOnMap={selected !== null && qiblaFor === selected.id}
-        onToggleQibla={() => selected && toggleQibla(selected)}
-        onJoin={handleJoin}
-        onLeave={handleLeave}
-        onCancel={handleCancel}
-        onDelay={handleDelay}
-        onEdit={openEdit}
-        onStopRegular={(regularId) => selected && handleStopRegular(selected.id, regularId)}
-        onShare={handleShare}
-        onReport={handleReport}
-        onClose={closeDrawer}
-      />
+      {selected && mode === 'browse' && (
+        <BeaconDetailDrawer
+          beacon={selected}
+          offline={!online}
+          membership={roleFor(selected)}
+          hostsRegular={Boolean(
+            selected.regular_id &&
+              (getRegularHosts()[selected.regular_id] || (auth.userId && roleFor(selected)?.role === 'host')),
+          )}
+          busy={busy?.id === selected.id ? busy.action : null}
+          userLocation={userLocation}
+          qiblaOnMap={qiblaFor === selected.id}
+          onToggleQibla={() => toggleQibla(selected)}
+          onJoin={handleJoin}
+          onLeave={handleLeave}
+          onCancel={handleCancel}
+          onDelay={handleDelay}
+          onEdit={openEdit}
+          onStopRegular={(regularId) => handleStopRegular(selected.id, regularId)}
+          onShare={handleShare}
+          onReport={handleReport}
+          onClose={closeDrawer}
+        />
+      )}
 
-      <CreateBeaconModal
-        key={formKey}
-        open={mode === 'create'}
-        initial={editing}
-        hostingAs={auth.userId ? { name: auth.profile?.show_name ? (auth.profile.display_name ?? null) : null } : undefined}
-        onSignIn={accountsAvailable ? openAccount : undefined}
-        coords={draft?.coords ?? userLocation ?? FALLBACK_CENTER}
-        pinSource={draft?.source ?? 'map'}
-        gpsAccuracy={geo.accuracy}
-        error={submitError}
-        onAdjustPin={startAdjustPin}
-        onCancel={cancelCreate}
-        onSubmit={handleSubmit}
-      />
+      {/* There's a draft from opening the form until it's published or cancelled, so what's typed survives being tucked away. */}
+      {draft && (
+        <CreateBeaconModal
+          key={formKey}
+          open={mode === 'create'}
+          offline={!online}
+          initial={editing}
+          hostingAs={auth.userId ? { name: auth.profile?.show_name ? (auth.profile.display_name ?? null) : null } : undefined}
+          onSignIn={accountsAvailable ? openAccount : undefined}
+          coords={draft.coords}
+          pinSource={draft.source}
+          gpsAccuracy={geo.accuracy}
+          error={submitError}
+          onAdjustPin={startAdjustPin}
+          onCancel={cancelCreate}
+          onSubmit={handleSubmit}
+        />
+      )}
 
       {installNudgeOpen && mode === 'browse' && !selected && <InstallNudge onDismiss={closeInstallNudge} />}
 
-      <AccountSheet
-        open={panel === 'account'}
-        auth={auth}
-        onClose={closePanel}
-        onOpenMine={() => setPanel('mine')}
-        notify={notify}
-      />
-      <MyJamaahsSheet
-        open={panel === 'mine'}
-        onClose={closePanel}
-        onSelect={openFromMine}
-        onStopRegular={stopRegular}
-        notify={notify}
-      />
+      {accountOpened && (
+        <AccountSheet
+          open={panel === 'account'}
+          auth={auth}
+          onClose={closePanel}
+          onOpenMine={() => setPanel('mine')}
+          notify={notify}
+        />
+      )}
+      {mineOpened && (
+        <MyJamaahsSheet
+          open={panel === 'mine'}
+          onClose={closePanel}
+          onSelect={openFromMine}
+          onStopRegular={stopRegular}
+          notify={notify}
+        />
+      )}
 
-      <WelcomeSheet open={welcomeOpen} onDone={finishWelcome} />
+      {welcomeOpen && <WelcomeSheet open onDone={finishWelcome} />}
 
       <Toast toast={toast} onDismiss={dismissToast} />
     </div>

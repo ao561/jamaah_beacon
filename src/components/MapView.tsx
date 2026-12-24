@@ -1,14 +1,18 @@
-import L from 'leaflet';
-import { useState } from 'react';
+import { divIcon, latLng, latLngBounds, point, type Map as LeafletMap, type Marker as LeafletMarker } from 'leaflet';
+import { memo, useMemo, useRef, useState } from 'react';
 import { Circle, MapContainer, Marker, Polyline, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
-import { FALLBACK_CENTER, SALAH_LABELS } from '../lib/config';
-import { beaconIcon, draftIcon, userIcon } from '../lib/markerIcons';
+import { cluster, NO_CLUSTER_ZOOM, type Cluster } from '../lib/cluster';
+import { SALAH_LABELS } from '../lib/config';
+import type { MapView as View } from '../lib/lastSeen';
+import { beaconIcon, draftIcon, groupIcon, userIcon } from '../lib/markerIcons';
 import { destinationPoint, qiblaBearing } from '../lib/qibla';
-import { tileSource } from '../lib/tiles';
-import { getStatus } from '../lib/time';
+import { FAILURES_BEFORE_SWITCHING, tileSources } from '../lib/tiles';
+import { getStatus, type BeaconStatus } from '../lib/time';
 import type { Beacon, Coords } from '../lib/types';
 
 interface Props {
+  /** Where to open the map. Later changes are ignored. */
+  start: View;
   beacons: Beacon[];
   now: number;
   selectedId: string | null;
@@ -18,9 +22,10 @@ interface Props {
   draftLocation: Coords | null;
   /** Draw the qibla direction from this point. */
   qiblaFrom: Coords | null;
-  onReady: (map: L.Map | null) => void;
+  onReady: (map: LeafletMap | null) => void;
   onSelect: (beacon: Beacon) => void;
   onMapClick: (coords: Coords) => void;
+  onMove: (map: LeafletMap) => void;
   onDraftMove: (coords: Coords) => void;
   dark: boolean;
 }
@@ -37,7 +42,7 @@ function QiblaLine({ from }: { from: Coords }) {
   // Web Mercator: metres per pixel at this latitude and zoom.
   const metresPerPx = (156543.03392 * Math.cos((from[0] * Math.PI) / 180)) / 2 ** zoom;
   const to = destinationPoint(from, bearing, QIBLA_LINE_PX * metresPerPx);
-  const arrow = L.divIcon({
+  const arrow = divIcon({
     className: 'beacon-icon',
     iconSize: [22, 22],
     iconAnchor: [11, 11],
@@ -52,12 +57,119 @@ function QiblaLine({ from }: { from: Coords }) {
   );
 }
 
-function ClickHandler({ onClick }: { onClick: (coords: Coords) => void }) {
-  useMapEvents({ click: (e) => onClick([e.latlng.lat, e.latlng.lng]) });
+function MapEvents({ onClick, onMove }: { onClick: (coords: Coords) => void; onMove: (map: LeafletMap) => void }) {
+  const map = useMapEvents({
+    click: (e) => onClick([e.latlng.lat, e.latlng.lng]),
+    moveend: () => onMove(map),
+  });
   return null;
 }
 
-export function MapView({
+interface BeaconMarkerProps {
+  beacon: Beacon;
+  status: BeaconStatus;
+  selected: boolean;
+  confirm: boolean;
+  onSelect: (beacon: Beacon) => void;
+}
+
+const BeaconMarker = memo(function BeaconMarker({ beacon, status, selected, confirm, onSelect }: BeaconMarkerProps) {
+  const title = `${SALAH_LABELS[beacon.salah_name]} at ${beacon.location_name}`;
+  return (
+    <Marker
+      // react-leaflet can't update a marker's title in place, so an edited title remounts it.
+      key={title}
+      position={[beacon.latitude, beacon.longitude]}
+      title={title}
+      zIndexOffset={selected ? 500 : 0}
+      icon={beaconIcon({
+        salah: beacon.salah_name,
+        status,
+        count: beacon.attendee_count,
+        selected,
+        pending: Boolean(beacon.pending),
+        confirm,
+      })}
+      eventHandlers={{ click: () => onSelect(beacon) }}
+    />
+  );
+});
+
+interface Placed {
+  id: string;
+  x: number;
+  y: number;
+  beacon: Beacon;
+  status: BeaconStatus;
+}
+
+function GroupMarker({ group }: { group: Cluster<Placed> }) {
+  const map = useMap();
+  const points = group.items.map(({ beacon }) => latLng(beacon.latitude, beacon.longitude));
+  const bounds = latLngBounds(points);
+  const title = `${points.length} jama'ahs here. Zoom in to see them.`;
+  return (
+    <Marker
+      key={title}
+      position={bounds.getCenter()}
+      title={title}
+      icon={groupIcon(points.length, group.items.some((i) => i.status === 'in_progress'))}
+      eventHandlers={{
+        // Always at least one step in, and no further than it takes to show every pin.
+        click: () => {
+          const fits = map.getBoundsZoom(bounds, false, point(80, 200));
+          map.flyTo(bounds.getCenter(), Math.min(NO_CLUSTER_ZOOM, Math.max(fits, map.getZoom() + 1)), { duration: 0.5 });
+        },
+      }}
+    />
+  );
+}
+
+/** How far past the screen's edges to draw pins, as a share of its size, so they're there while dragging. */
+const DRAW_AHEAD = 0.5;
+
+type BeaconMarkersProps = Pick<Props, 'beacons' | 'now' | 'selectedId' | 'confirmId' | 'onSelect'>;
+
+/** Draws only the pins on or near the screen, grouping those that would overlap. */
+function BeaconMarkers({ beacons, now, selectedId, confirmId, onSelect }: BeaconMarkersProps) {
+  const map = useMap();
+  const [view, setView] = useState(() => ({ zoom: map.getZoom(), bounds: map.getBounds().pad(DRAW_AHEAD) }));
+  useMapEvents({ moveend: () => setView({ zoom: map.getZoom(), bounds: map.getBounds().pad(DRAW_AHEAD) }) });
+
+  const { groups, singles } = useMemo(() => {
+    const placed = beacons.map((beacon): Placed => {
+      const { x, y } = map.project([beacon.latitude, beacon.longitude], view.zoom);
+      return { id: beacon.id, x, y, beacon, status: getStatus(beacon, now) };
+    });
+    // The ones someone is dealing with are always shown by themselves.
+    const alone = (p: Placed) => p.id === selectedId || p.id === confirmId || Boolean(p.beacon.pending);
+    const { groups, singles } = cluster(placed.filter((p) => !alone(p)), view.zoom);
+    return { groups, singles: [...singles, ...placed.filter(alone)] };
+  }, [map, beacons, now, selectedId, confirmId, view.zoom]);
+
+  const drawn = ({ beacon }: Placed) => view.bounds.contains([beacon.latitude, beacon.longitude]);
+  return (
+    <>
+      {groups.filter((g) => g.items.some(drawn)).map((g) => (
+        <GroupMarker key={g.key} group={g} />
+      ))}
+      {singles.filter(drawn).map(({ id, beacon, status }) => (
+        <BeaconMarker
+          key={id}
+          beacon={beacon}
+          status={status}
+          selected={id === selectedId}
+          confirm={id === confirmId}
+          onSelect={onSelect}
+        />
+      ))}
+    </>
+  );
+}
+
+/** Memoised: pass stable handlers, so the map only re-renders when something on it changes. */
+export const MapView = memo(function MapView({
+  start,
   beacons,
   now,
   selectedId,
@@ -69,15 +181,33 @@ export function MapView({
   onReady,
   onSelect,
   onMapClick,
+  onMove,
   onDraftMove,
   dark,
 }: Props) {
-  const tiles = tileSource(dark);
+  const [failedSources, setFailedSources] = useState(0);
+  const failures = useRef(0);
+  const sources = tileSources(dark);
+  const tiles = sources[failedSources % sources.length];
+  const tileEvents = useMemo(
+    () => ({
+      tileload: () => {
+        failures.current = 0;
+      },
+      tileerror: () => {
+        // Offline, every provider fails.
+        if (!navigator.onLine || ++failures.current < FAILURES_BEFORE_SWITCHING) return;
+        failures.current = 0;
+        setFailedSources((n) => n + 1);
+      },
+    }),
+    [],
+  );
   return (
     <MapContainer
       ref={onReady}
-      center={FALLBACK_CENTER}
-      zoom={15}
+      center={start.centre}
+      zoom={start.zoom}
       zoomControl={false}
       className="h-full w-full"
     >
@@ -90,9 +220,10 @@ export function MapView({
         zoomOffset={tiles.zoomOffset}
         className={tiles.recolourInDark ? 'recolour-in-dark' : undefined}
         maxZoom={19}
+        eventHandlers={tileEvents}
       />
       <ZoomControl position="bottomleft" />
-      <ClickHandler onClick={onMapClick} />
+      <MapEvents onClick={onMapClick} onMove={onMove} />
 
       {userLocation && (
         <>
@@ -108,27 +239,7 @@ export function MapView({
         </>
       )}
 
-      {beacons.map((b) => {
-        const title = `${SALAH_LABELS[b.salah_name]} at ${b.location_name}`;
-        return (
-          <Marker
-            // react-leaflet can't update a marker's title in place, so an edited title remounts it.
-            key={`${b.id}|${title}`}
-            position={[b.latitude, b.longitude]}
-            title={title}
-            zIndexOffset={b.id === selectedId ? 500 : 0}
-            icon={beaconIcon({
-              salah: b.salah_name,
-              status: getStatus(b, now),
-              count: b.attendee_count,
-              selected: b.id === selectedId,
-              pending: Boolean(b.pending),
-              confirm: b.id === confirmId,
-            })}
-            eventHandlers={{ click: () => onSelect(b) }}
-          />
-        );
-      })}
+      <BeaconMarkers beacons={beacons} now={now} selectedId={selectedId} confirmId={confirmId} onSelect={onSelect} />
 
       {qiblaFrom && <QiblaLine from={qiblaFrom} />}
 
@@ -142,7 +253,7 @@ export function MapView({
           title="Drag to the exact spot"
           eventHandlers={{
             dragend: (e) => {
-              const { lat, lng } = (e.target as L.Marker).getLatLng();
+              const { lat, lng } = (e.target as LeafletMarker).getLatLng();
               onDraftMove([lat, lng]);
             },
           }}
@@ -150,4 +261,4 @@ export function MapView({
       )}
     </MapContainer>
   );
-}
+});

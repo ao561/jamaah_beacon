@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCountdown, formatDays, getStatus, resolveIqamah } from './time';
+import { formatAgo, formatCountdown, formatDays, getStatus, resolveIqamah, toTimeInput } from './time';
 import type { SalahName } from './types';
 
 const NOW = Date.parse('2026-11-20T12:00:00Z');
@@ -80,4 +80,22 @@ describe('resolveIqamah', () => {
       new Date('2026-11-20T13:15:00.000Z'),
     );
   });
+});
+
+it('says how long ago something was', () => {
+  const ago = (minutes: number) => formatAgo(minutes * MINUTE);
+  expect([0, 0.9, 1, 59, 60, 23 * 60, 24 * 60, 49 * 60].map(ago)).toEqual([
+    'just now',
+    'just now',
+    '1 min ago',
+    '59 min ago',
+    '1 h ago',
+    '23 h ago',
+    '1 day ago',
+    '2 days ago',
+  ]);
+});
+
+it('formats a time for a time input', () => {
+  expect(toTimeInput(new Date(2026, 0, 1, 7, 5))).toBe('07:05');
 });

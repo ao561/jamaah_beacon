@@ -6,7 +6,8 @@ import { SALAH_NAMES, type SalahName } from '../lib/types';
 export type SalahFilter = SalahName | 'All';
 
 interface Props {
-  activeCount: number;
+  /** The line under the title: how many are nearby, or that the app is offline. */
+  headline: string;
   filter: SalahFilter;
   onFilterChange: (filter: SalahFilter) => void;
   demo: boolean;
@@ -21,18 +22,16 @@ interface Props {
 
 
 
-export function NavigationBar({ activeCount, filter, onFilterChange, demo, showJumuah, theme, onToggleTheme, onHelp, account }: Props) {
+export function NavigationBar({ headline, filter, onFilterChange, demo, showJumuah, theme, onToggleTheme, onHelp, account }: Props) {
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-[1000] px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-      <div className="pointer-events-auto mx-auto flex max-w-xl items-center gap-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 px-4 py-2.5 shadow-lg ring-1 ring-black/5 dark:ring-white/10 backdrop-blur">
+      <div className="pointer-events-auto mx-auto flex max-w-xl items-center gap-3 rounded-2xl bg-white dark:bg-slate-900 px-4 py-2.5 shadow-lg ring-1 ring-black/5 dark:ring-white/10">
         <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-700 text-white">
           <RadioTower className="size-5" aria-hidden />
         </div>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-base leading-tight font-bold text-slate-900 dark:text-slate-100">Jama'ah Beacon</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {activeCount === 0 ? 'No live beacons' : `${activeCount} live ${activeCount === 1 ? 'beacon' : 'beacons'}`}
-          </p>
+          <p className="truncate text-xs text-slate-500 dark:text-slate-400">{headline}</p>
         </div>
         {demo && (
           <span className="shrink-0 rounded-full bg-amber-100 dark:bg-amber-900/50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-200">

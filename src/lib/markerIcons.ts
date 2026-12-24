@@ -1,12 +1,12 @@
-import L from 'leaflet';
+import { divIcon, type DivIcon, type PointTuple } from 'leaflet';
 import { SALAH_COLORS } from './config';
 import type { BeaconStatus } from './time';
 import type { SalahName } from './types';
 
 // Pin geometry: a 34px square with three rounded corners, rotated -45deg so the sharp
 // corner points down. That tip sits 17 + 17*sqrt(2) ≈ 41px below the box's top edge.
-const PIN_SIZE: L.PointTuple = [34, 34];
-const PIN_ANCHOR: L.PointTuple = [17, 41];
+const PIN_SIZE: PointTuple = [34, 34];
+const PIN_ANCHOR: PointTuple = [17, 41];
 
 interface BeaconIconOptions {
   salah: SalahName;
@@ -18,9 +18,9 @@ interface BeaconIconOptions {
 }
 
 // Icons are cached by their visual state so react-leaflet doesn't rebuild DOM on every tick.
-const cache = new Map<string, L.DivIcon>();
+const cache = new Map<string, DivIcon>();
 
-export function beaconIcon(o: BeaconIconOptions): L.DivIcon {
+export function beaconIcon(o: BeaconIconOptions): DivIcon {
   const key = `${o.salah}|${o.status}|${o.count}|${o.selected}|${o.pending}|${o.confirm}`;
   let icon = cache.get(key);
   if (!icon) {
@@ -31,7 +31,7 @@ export function beaconIcon(o: BeaconIconOptions): L.DivIcon {
         : o.confirm
           ? '<span class="beacon-ring confirm"></span>'
           : '';
-    icon = L.divIcon({
+    icon = divIcon({
       className: 'beacon-icon',
       iconSize: PIN_SIZE,
       iconAnchor: PIN_ANCHOR,
@@ -46,7 +46,23 @@ export function beaconIcon(o: BeaconIconOptions): L.DivIcon {
   return icon;
 }
 
-export const draftIcon = L.divIcon({
+/** Several beacons too close together to show separately. */
+export function groupIcon(count: number, live: boolean): DivIcon {
+  const key = `group|${count}|${live}`;
+  let icon = cache.get(key);
+  if (!icon) {
+    icon = divIcon({
+      className: 'beacon-icon',
+      iconSize: [40, 40],
+      iconAnchor: [20, 20],
+      html: `<div class="beacon-group${live ? ' live' : ''}">${count}</div>`,
+    });
+    cache.set(key, icon);
+  }
+  return icon;
+}
+
+export const draftIcon = divIcon({
   className: 'beacon-icon',
   iconSize: PIN_SIZE,
   iconAnchor: PIN_ANCHOR,
@@ -56,7 +72,7 @@ export const draftIcon = L.divIcon({
   </div>`,
 });
 
-export const userIcon = L.divIcon({
+export const userIcon = divIcon({
   className: 'beacon-icon',
   iconSize: [18, 18],
   iconAnchor: [9, 9],

@@ -1,11 +1,10 @@
-import { addMinutes, format } from 'date-fns';
-import { Droplets, MapPin, Move, Repeat, TriangleAlert, Users, X } from 'lucide-react';
+import { Droplets, MapPin, Move, Repeat, TriangleAlert, Users, WifiOff, X } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNow } from '../hooks/useNow';
 import { IQAMAH_OFFSETS, LOOKAHEAD_MINUTES, SALAH_COLORS, SALAH_LABELS, startLabel } from '../lib/config';
 import { getPrayerSettings, METHODS, resetPrayerSettings, savePrayerSettings, type PrayerSettings } from '../lib/prayerSettings';
-import { describeWindow, isFriday, suggestSalah, timingWarning } from '../lib/prayerTimes';
-import { formatClock, formatDays, resolveIqamah, type IqamahChoice } from '../lib/time';
+import { describeWindow, suggestSalah, timingWarning } from '../lib/prayerTimes';
+import { addMinutes, formatClock, formatDays, isFriday, resolveIqamah, toTimeInput, type IqamahChoice } from '../lib/time';
 import { SALAH_NAMES, type Beacon, type Coords, type NewPrayer, type SalahName } from '../lib/types';
 import { BottomSheet } from './BottomSheet';
 import { PhotoPicker, type PhotoChange } from './PhotoPicker';
@@ -36,6 +35,8 @@ const LOW_ACCURACY_M = 50;
 
 interface Props {
   open: boolean;
+  /** The form can be filled in, but publishing has to wait for a connection. */
+  offline: boolean;
   /** Set when editing an existing beacon; the form starts from its values. */
   initial?: Beacon;
   /** Signed-in host's public name (null = hidden), or undefined when hosting anonymously. */
@@ -54,6 +55,7 @@ interface Props {
 
 export function CreateBeaconModal({
   open,
+  offline,
   initial,
   hostingAs,
   onSignIn,
@@ -65,7 +67,7 @@ export function CreateBeaconModal({
   onCancel,
   onSubmit,
 }: Props) {
-  const now = useNow(10_000);
+  const now = useNow(10_000, open);
   const editing = initial !== undefined;
   // Until the host taps a prayer, follow the suggestion for the chosen time.
   const [picked, setPicked] = useState<SalahName | null>(initial?.salah_name ?? null);
@@ -220,7 +222,7 @@ export function CreateBeaconModal({
             <Chip
               active={timing.kind === 'manual'}
               onClick={() =>
-                timing.kind !== 'manual' && setTiming({ kind: 'manual', value: format(addMinutes(new Date(), 30), 'HH:mm') })
+                timing.kind !== 'manual' && setTiming({ kind: 'manual', value: toTimeInput(addMinutes(new Date(), 30)) })
               }
             >
               Custom
@@ -336,9 +338,17 @@ export function CreateBeaconModal({
           </p>
         )}
 
+        {offline && (
+          <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
+            <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden />
+            You're offline. Fill this in now, and {editing ? 'save' : 'broadcast'} it once you're back online.
+          </p>
+        )}
+
         <button
           type="submit"
-          className="h-14 w-full rounded-2xl bg-emerald-700 text-base font-semibold text-white transition hover:bg-emerald-800 active:scale-[0.98]"
+          disabled={offline}
+          className="disabled:opacity-50 h-14 w-full rounded-2xl bg-emerald-700 text-base font-semibold text-white transition hover:bg-emerald-800 active:scale-[0.98]"
         >
           {editing ? 'Save changes' : 'Broadcast beacon'}
         </button>

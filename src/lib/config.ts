@@ -11,8 +11,9 @@ export const LOOKAHEAD_MINUTES = 120;
 export const HIDE_AFTER_MINUTES = 10;
 export const JUMUAH_HIDE_AFTER_MINUTES = 40;
 
-/** Fallback poll; realtime normally delivers changes instantly. */
+/** How often to refetch while live updates aren't arriving, and (as a backup) while they are. */
 export const REFRESH_INTERVAL_MS = 60_000;
+export const LIVE_REFRESH_INTERVAL_MS = 5 * 60_000;
 
 export const IQAMAH_OFFSETS = [5, 10, 15, 20] as const;
 

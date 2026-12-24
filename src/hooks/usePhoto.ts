@@ -6,8 +6,8 @@ import type { Prayer } from '../lib/types';
 // beacon isn't.
 const cache = new Map<string, Promise<string | null>>();
 
-/** The beacon's photo as a data: URL, or null while loading / when there isn't one. */
-export function usePhoto(beacon: Pick<Prayer, 'id' | 'photo_updated_at'> | null | undefined): string | null {
+/** The beacon's photo as a data: URL; undefined while loading, null when there isn't one or it couldn't be loaded. */
+export function usePhoto(beacon: Pick<Prayer, 'id' | 'photo_updated_at'> | null | undefined): string | null | undefined {
   const key = beacon?.photo_updated_at ? `${beacon.id}|${beacon.photo_updated_at}` : null;
   const [src, setSrc] = useState<{ key: string; url: string | null } | null>(null);
 
@@ -30,5 +30,6 @@ export function usePhoto(beacon: Pick<Prayer, 'id' | 'photo_updated_at'> | null 
     // `key` already encodes the beacon id and photo version.
   }, [key]);
 
-  return key && src?.key === key ? src.url : null;
+  if (!key) return null;
+  return src?.key === key ? src.url : undefined;
 }

@@ -1,5 +1,6 @@
 import { BadgeCheck, Camera, Repeat, Users } from 'lucide-react';
-import { useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
+import { useNow } from '../hooks/useNow';
 import { SALAH_COLORS, SALAH_LABELS, startLabel } from '../lib/config';
 import { distanceMeters, formatDistance } from '../lib/geo';
 import type { Membership } from '../lib/memberships';
@@ -8,15 +9,20 @@ import type { Beacon, Coords } from '../lib/types';
 
 type Sort = 'soonest' | 'nearest';
 
+/** More than a screenful. */
+const FIRST_ROWS = 15;
+
 interface Props {
+  /** Those within `radiusKm`. */
   beacons: Beacon[];
-  now: number;
+  radiusKm: number;
   userLocation: Coords | null;
   roleFor: (beacon: Beacon) => Membership | undefined;
   onSelect: (beacon: Beacon) => void;
 }
 
 function startsIn(beacon: Beacon, now: number): string {
+  if (beacon.pending) return 'Publishing…';
   if (getStatus(beacon, now) === 'in_progress') return 'Praying now';
   const minutes = Math.max(1, Math.round(msUntil(beacon.iqamah_time, now) / 60_000));
   if (minutes < 60) return `in ${minutes} min`;
@@ -25,8 +31,12 @@ function startsIn(beacon: Beacon, now: number): string {
   return m ? `in ${h} h ${m} min` : `in ${h} h`;
 }
 
-export function ListView({ beacons, now, userLocation, roleFor, onSelect }: Props) {
+export function ListView({ beacons, radiusKm, userLocation, roleFor, onSelect }: Props) {
+  const now = useNow(15_000);
   const [sort, setSort] = useState<Sort>('soonest');
+  // Draw what fits on the screen first, then the rest without holding anything up.
+  const [rows, setRows] = useState(FIRST_ROWS);
+  useEffect(() => startTransition(() => setRows(Infinity)), []);
   const effectiveSort = sort === 'nearest' && userLocation ? 'nearest' : 'soonest';
   const distanceTo = (b: Beacon) => (userLocation ? distanceMeters(userLocation, [b.latitude, b.longitude]) : null);
 
@@ -44,7 +54,7 @@ export function ListView({ beacons, now, userLocation, roleFor, onSelect }: Prop
       <div className="mx-auto max-w-xl space-y-2 pt-2">
         <div className="flex items-center justify-between">
           <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
-            {beacons.length === 0 ? 'Nothing in the next 2 hours' : `${beacons.length} in the next 2 hours`}
+            {beacons.length || 'Nothing'} within {radiusKm} km, next 2 hours
           </p>
           <div className="flex rounded-full bg-white p-0.5 text-sm shadow ring-1 ring-black/5 dark:bg-slate-900 dark:ring-white/10" role="group" aria-label="Sort">
             {(['soonest', 'nearest'] as const).map((option) => (
@@ -74,12 +84,13 @@ export function ListView({ beacons, now, userLocation, roleFor, onSelect }: Prop
         )}
 
         <ul className="space-y-2">
-          {sorted.map((b) => {
+          {sorted.slice(0, rows).map((b) => {
             const role = roleFor(b);
             const distance = distanceTo(b);
             const live = getStatus(b, now) === 'in_progress';
             return (
-              <li key={b.id}>
+              // Rows off the screen aren't laid out or painted until they're scrolled to.
+              <li key={b.id} className="[contain-intrinsic-size:auto_5.5rem] [content-visibility:auto]">
                 <button
                   type="button"
                   onClick={() => onSelect(b)}

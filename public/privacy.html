@@ -93,7 +93,7 @@
     <main>
       <a class="back" href="/">← Back to Jama'ah Beacon</a>
       <h1>Privacy policy</h1>
-      <p class="muted">Last updated 18 November 2026</p>
+      <p class="muted">Last updated 24 December 2026</p>
 
       <div class="card">
         <p>
@@ -115,7 +115,9 @@
       <ul>
         <li>
           <strong>Your location</strong> is used on your device to centre the map and show distances. It isn't sent to
-          us, except for the pin you place when you host a beacon.
+          us, except for the pin you place when you host a beacon. To find jama'ahs, the app asks our database for a wide
+          area around the part of the map you're looking at, always at least 100 km across, so we can't tell where in it
+          you are. We don't keep a record of it.
         </li>
         <li>
           <strong>Beacons you host</strong> are public: the prayer, time, location pin, location label and directions,
@@ -187,8 +189,9 @@
         <li><strong>Supabase</strong>: our database and sign-in provider, which stores the data above.</li>
         <li><strong>Vercel</strong>: hosts the website and, like any web host, sees your IP address when you load it.</li>
         <li>
-          <strong>MapTiler</strong>: serves the map images (drawn from OpenStreetMap data), so it sees your IP address
-          and which area of the map you're viewing.
+          <strong>CARTO</strong>: serves the map images (drawn from OpenStreetMap data), so it sees your IP address and
+          which area of the map you're viewing. It keeps request logs for 30 days in the United States, with your IP
+          address shortened. If CARTO isn't working, <strong>MapTiler</strong> serves the images instead and sees the same.
         </li>
         <li>
           <strong>Sentry</strong>: receives a report if the app crashes: the error, your browser and device type, and
@@ -203,7 +206,8 @@
       <p>
         We don't use tracking cookies. The app saves a few things in your browser's local storage: your settings
         (theme, prayer-time method), the private keys for beacons you host or join, and your sign-in session if you
-        have an account. Clearing your browser data removes them.
+        have an account. So that it can open quickly and without signal, it also saves its own files, where the map
+        was last time and the beacons it last showed. None of that is sent to us. Clearing your browser data removes them.
       </p>
 
       <h2>Your rights</h2>

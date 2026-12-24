@@ -1,0 +1,229 @@
+{
+ "load": {
+  "offlineRepeatVisit": "does not open: net::ERR_INTERNET_DISCONNECTED",
+  "cold": {
+   "fcp": {
+    "median": 1936,
+    "min": 1936,
+    "max": 1980
+   },
+   "lcp": {
+    "median": 2568,
+    "min": 2560,
+    "max": 2584
+   },
+   "header": {
+    "median": 1897,
+    "min": 1894,
+    "max": 1903
+   },
+   "tile": {
+    "median": 2529,
+    "min": 2521,
+    "max": 2538
+   },
+   "pins": {
+    "median": 2260,
+    "min": 2258,
+    "max": 2266
+   },
+   "long": {
+    "median": 271,
+    "min": 265,
+    "max": 276
+   },
+   "longest": {
+    "median": 231,
+    "min": 225,
+    "max": 233
+   },
+   "appKB": {
+    "median": 238,
+    "min": 238,
+    "max": 238
+   },
+   "reqs": {
+    "median": 12,
+    "min": 12,
+    "max": 12
+   },
+   "errors": []
+  },
+  "warm": {
+   "fcp": {
+    "median": 776,
+    "min": 772,
+    "max": 796
+   },
+   "lcp": {
+    "median": 808,
+    "min": 792,
+    "max": 824
+   },
+   "header": {
+    "median": 738,
+    "min": 732,
+    "max": 754
+   },
+   "tile": {
+    "median": 783,
+    "min": 778,
+    "max": 799
+   },
+   "pins": {
+    "median": 958,
+    "min": 945,
+    "max": 971
+   },
+   "long": {
+    "median": 277,
+    "min": 268,
+    "max": 284
+   },
+   "longest": {
+    "median": 235,
+    "min": 228,
+    "max": 240
+   },
+   "appKB": {
+    "median": 9,
+    "min": 9,
+    "max": 9
+   },
+   "reqs": {
+    "median": 12,
+    "min": 12,
+    "max": 12
+   },
+   "errors": []
+  }
+ },
+ "smooth": {
+  "5 beacons": {
+   "pinsOnMap": 5,
+   "idle": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "pan": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "panMovedPx": [
+    "translate3d(0px, 0px, 0px)",
+    "translate3d(186px, -49.9999px, 0px)"
+   ],
+   "openDetails": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 71
+   },
+   "detailsOpened": true,
+   "openList": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "scrollList": null,
+   "listRows": 5
+  },
+  "100 beacons": {
+   "pinsOnMap": 100,
+   "idle": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "pan": {
+    "fps": 57,
+    "p95ms": 17,
+    "worstMs": 33,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "panMovedPx": [
+    "translate3d(0px, 0px, 0px)",
+    "translate3d(185.999px, -49.9998px, 0px)"
+   ],
+   "openDetails": {
+    "fps": 57,
+    "p95ms": 17,
+    "worstMs": 83,
+    "slowFramePct": 2,
+    "longestTask": 78
+   },
+   "detailsOpened": true,
+   "openList": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 53
+   },
+   "scrollList": {
+    "fps": 59,
+    "p95ms": 17,
+    "worstMs": 33,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "listRows": 100
+  },
+  "300 beacons": {
+   "pinsOnMap": 300,
+   "idle": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "pan": {
+    "fps": 43,
+    "p95ms": 67,
+    "worstMs": 83,
+    "slowFramePct": 14,
+    "longestTask": 0
+   },
+   "panMovedPx": [
+    "translate3d(0px, 0px, 0px)",
+    "translate3d(187px, -50.9999px, 0px)"
+   ],
+   "openDetails": {
+    "fps": 51,
+    "p95ms": 33,
+    "worstMs": 100,
+    "slowFramePct": 2,
+    "longestTask": 79
+   },
+   "detailsOpened": true,
+   "openList": {
+    "fps": 57,
+    "p95ms": 17,
+    "worstMs": 33,
+    "slowFramePct": 0,
+    "longestTask": 129
+   },
+   "scrollList": {
+    "fps": 59,
+    "p95ms": 17,
+    "worstMs": 33,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "listRows": 300
+  }
+ }
+}

@@ -1,20 +1,47 @@
-import { addDays, addMinutes, differenceInMilliseconds, isBefore, set, subMinutes } from 'date-fns';
 import { HIDE_AFTER_MINUTES, JUMUAH_HIDE_AFTER_MINUTES } from './config';
 import type { Prayer } from './types';
 
 export type BeaconStatus = 'upcoming' | 'in_progress' | 'ended';
 
-/** T > 0: upcoming; 0 >= T > -10m (-40m for Jumu'ah): in progress; otherwise ended (hidden). */
-export function getStatus(beacon: Pick<Prayer, 'iqamah_time' | 'salah_name'>, now: number): BeaconStatus {
-  const remaining = msUntil(beacon.iqamah_time, now);
+const MINUTE_MS = 60_000;
+
+type Timed = Pick<Prayer, 'iqamah_time' | 'salah_name'>;
+
+/** When the beacon's status changes: it starts, then it ends. */
+export function statusMoments(beacon: Timed): [starts: number, ends: number] {
+  const starts = Date.parse(beacon.iqamah_time);
   const hideAfter = beacon.salah_name === 'Jumuah' ? JUMUAH_HIDE_AFTER_MINUTES : HIDE_AFTER_MINUTES;
-  if (remaining > 0) return 'upcoming';
-  if (remaining > -hideAfter * 60_000) return 'in_progress';
-  return 'ended';
+  return [starts, starts + hideAfter * MINUTE_MS];
+}
+
+/** T > 0: upcoming; 0 >= T > -10m (-40m for Jumu'ah): in progress; otherwise ended (hidden). */
+export function getStatus(beacon: Timed, now: number): BeaconStatus {
+  const [starts, ends] = statusMoments(beacon);
+  return now < starts ? 'upcoming' : now < ends ? 'in_progress' : 'ended';
 }
 
 export function msUntil(iqamahTime: string, now: number): number {
-  return differenceInMilliseconds(new Date(iqamahTime), now);
+  return Date.parse(iqamahTime) - now;
+}
+
+export const isFriday = (date: Date) => date.getDay() === 5;
+
+export const addMinutes = (date: Date, minutes: number) => new Date(date.getTime() + minutes * MINUTE_MS);
+
+/** "just now", "12 min ago", "3 h ago", "2 days ago". */
+export function formatAgo(ms: number): string {
+  const minutes = Math.floor(ms / MINUTE_MS);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+}
+
+/** "HH:mm" in local time, as <input type="time"> wants it. */
+export function toTimeInput(date: Date): string {
+  return [date.getHours(), date.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
 }
 
 /** mm:ss, or h:mm:ss past an hour. */
@@ -47,8 +74,10 @@ export function resolveIqamah(choice: IqamahChoice, now = new Date()): Date | nu
 
   const match = /^(\d{1,2}):(\d{2})$/.exec(choice.value);
   if (!match) return null;
-  const candidate = set(now, { hours: Number(match[1]), minutes: Number(match[2]), seconds: 0, milliseconds: 0 });
-  return isBefore(candidate, subMinutes(now, 1)) ? addDays(candidate, 1) : candidate;
+  const candidate = new Date(now);
+  candidate.setHours(Number(match[1]), Number(match[2]), 0, 0);
+  if (candidate < addMinutes(now, -1)) candidate.setDate(candidate.getDate() + 1);
+  return candidate;
 }
 
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

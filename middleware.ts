@@ -61,7 +61,7 @@ export default async function middleware(request: Request): Promise<Response> {
  * asked, so the caller serves the plain page rather than wrongly saying the jama'ah has ended.
  */
 async function fetchBeacon(id: string): Promise<PreviewBeacon | null> {
-  // Same normalisation as src/lib/supabase.ts.
+  // Same normalisation as src/lib/env.ts.
   const base = process.env.VITE_SUPABASE_URL?.trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
   const key = process.env.VITE_SUPABASE_ANON_KEY?.trim();
   if (!base || !key) throw new Error('Supabase is not configured');
