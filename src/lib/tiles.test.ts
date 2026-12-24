@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { canAffordSharp, tileSources } from './tiles';
+import { canAffordSharp, CLOSEST_ZOOM, tileSources } from './tiles';
 
 const hosts = (dark = false) => tileSources(dark).map((s) => new URL(s.url).hostname);
 const keys = (carto: string, maptiler: string) => {
@@ -19,6 +19,11 @@ describe('tileSources', () => {
     expect(hosts()).toEqual(['api.maptiler.com']);
     keys(' ', '');
     expect(hosts()).toEqual(['tile.openstreetmap.org']);
+  });
+
+  it('only asks CARTO for zooms it has images for', () => {
+    keys('abc', 'def');
+    expect(tileSources(false).map((s) => s.maxNativeZoom)).toEqual([18, CLOSEST_ZOOM]);
   });
 
   it('credits every provider, in both themes', () => {

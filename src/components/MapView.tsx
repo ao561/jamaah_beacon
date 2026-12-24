@@ -7,7 +7,7 @@ import { SALAH_LABELS } from '../lib/config';
 import type { MapView as View } from '../lib/lastSeen';
 import { beaconIcon, draftIcon, groupIcon, userIcon } from '../lib/markerIcons';
 import { getStage, pinLabel, type Stage } from '../lib/stage';
-import { FAILURES_BEFORE_SWITCHING, tileSources } from '../lib/tiles';
+import { CLOSEST_ZOOM, FAILURES_BEFORE_SWITCHING, tileSources } from '../lib/tiles';
 import type { Beacon, Coords } from '../lib/types';
 
 interface Props {
@@ -212,7 +212,8 @@ export const MapView = memo(function MapView({
         tileSize={tiles.tileSize}
         zoomOffset={tiles.zoomOffset}
         className={tiles.recolourInDark ? 'recolour-in-dark' : undefined}
-        maxZoom={19}
+        maxZoom={CLOSEST_ZOOM}
+        maxNativeZoom={tiles.maxNativeZoom}
         eventHandlers={tileEvents}
       />
       {zoomButtons && <ZoomControl position="bottomright" />}

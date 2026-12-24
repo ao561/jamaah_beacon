@@ -45,6 +45,27 @@ try {
     await t.shot('list-dark.png');
     await b.close();
   }
+  if (part === 'closest-zoom') {
+    const b = await open({ dist, beacons: 3 });
+    const t = await b.tab();
+    await t.go();
+    await t.until("!!document.querySelector('.beacon-count')");
+    const zoomIn = "document.querySelector('.leaflet-control-zoom-in')";
+    for (let i = 0; i < 8 && !(await t.ev(`${zoomIn}.classList.contains('leaflet-disabled')`)); i++) {
+      await t.ev(`${zoomIn}.click()`);
+      await sleep(700);
+    }
+    check('zoomed all the way in', await t.ev(`${zoomIn}.classList.contains('leaflet-disabled')`));
+    const asked = await t.ev("performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.includes('/tiles/'))");
+    check(
+      'never asks CARTO for closer images than it has',
+      asked.length > 0 && !asked.some((u) => /\/main\/.*\/19\/\d+\/\d+/.test(u)),
+      asked.slice(-2),
+    );
+    check("doesn't switch to the backup map", !asked.some((u) => u.includes('/tiles/backup')));
+    check('the map is still drawn', await t.ev("[...document.querySelectorAll('.leaflet-tile-loaded')].some((i) => i.naturalWidth > 0)"));
+    await b.close();
+  }
   if (part === 'welcome') {
     const b = await open({ dist, beacons: 3, welcomed: false });
     const t = await b.tab();

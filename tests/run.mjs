@@ -11,7 +11,7 @@ const [kind, only = ''] = process.argv.slice(2);
 /** What each browser file covers: a part of the app, then optionally how it's shown. */
 const BROWSER = {
   joining: [''],
-  basics: ['map', 'welcome', 'account', 'new-version'],
+  basics: ['map', 'closest-zoom', 'welcome', 'account', 'new-version'],
   sheets: [''],
   menu: ['light', 'dark', 'wide', 'small'],
   finding: ['list light', 'list wide', 'search light', 'host light', 'link light'],

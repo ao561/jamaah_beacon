@@ -121,6 +121,11 @@ export function start(dist, port) {
       r.writeHead(200, { ...cors, 'content-type': 'application/json' });
       return r.end('null');
     }
+    // As the real one does: CARTO has nothing closer than zoom 18.
+    if (p.startsWith('/tiles/main') && Number(p.match(/\/(\d+)\/\d+\/\d+(@2x)?\.png$/)?.[1]) > 18) {
+      r.writeHead(403, cors);
+      return r.end();
+    }
     if (p.startsWith('/tiles')) {
       r.writeHead(200, { ...cors, 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' });
       return r.end(images[p.startsWith('/tiles/backup') ? 'backup' : p.includes('@2x') ? 'sharp' : 'standard']);

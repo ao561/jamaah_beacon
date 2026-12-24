@@ -7,9 +7,14 @@ export interface TileSource {
   attribution: string;
   tileSize: number;
   zoomOffset: number;
+  /** The closest zoom it has images for. Beyond that they're enlarged, rather than asked for and refused. */
+  maxNativeZoom: number;
   /** In dark mode, recolour the light images with a CSS filter. */
   recolourInDark: boolean;
 }
+
+/** As close as the map goes. */
+export const CLOSEST_ZOOM = 19;
 
 /** This many images failing in a row means the provider is down or refusing us, not one lost request. */
 export const FAILURES_BEFORE_SWITCHING = 4;
@@ -39,6 +44,8 @@ export function tileSources(dark: boolean, sharp = SHARP): TileSource[] {
       attribution: `${OSM_ATTRIBUTION}, &copy; <a href="https://carto.com/attribution/" target="_blank">CARTO</a>`,
       tileSize: 256,
       zoomOffset: 0,
+      // It answers 403 to anything closer.
+      maxNativeZoom: 18,
       // CARTO's own dark style has nearly black street names.
       recolourInDark: true,
     });
@@ -50,6 +57,7 @@ export function tileSources(dark: boolean, sharp = SHARP): TileSource[] {
       attribution: `<a href="https://www.maptiler.com/copyright/" target="_blank">&copy; MapTiler</a> ${OSM_ATTRIBUTION}`,
       tileSize: 512,
       zoomOffset: -1,
+      maxNativeZoom: CLOSEST_ZOOM,
       recolourInDark: false,
     });
   }
@@ -59,6 +67,7 @@ export function tileSources(dark: boolean, sharp = SHARP): TileSource[] {
       attribution: OSM_ATTRIBUTION,
       tileSize: 256,
       zoomOffset: 0,
+      maxNativeZoom: CLOSEST_ZOOM,
       recolourInDark: true,
     });
   }
