@@ -60,6 +60,8 @@ interface Props {
   /** Called once it's on the page. */
   onReady: () => void;
   onCancel: () => void;
+  /** Swiped away part-way through: closes, but keeps what's been filled in. */
+  onPutAside: () => void;
   onSubmit: (values: BeaconFormValues) => void;
 }
 
@@ -81,6 +83,7 @@ export function HostForm({
   onPreview,
   onReady,
   onCancel,
+  onPutAside,
   onSubmit,
 }: Props) {
   const now = useNow(10_000, open);
@@ -127,13 +130,17 @@ export function HostForm({
     setRepeatDays((days) => (days.includes(day) ? days.filter((d) => d !== day) : [...days, day]));
 
   const [step, setStep] = useState<Step>(editing ? 'check' : 'when');
-  /** They've seen the preview, so changing one part goes straight back to it. */
-  const [checked, setChecked] = useState(editing);
+  /** Here from the preview to change one part, so go straight back to it afterwards. */
+  const [changing, setChanging] = useState(false);
 
   const go = (next: Step) => {
     setLocalError(null);
-    if (next === 'check') setChecked(true);
+    setChanging(false);
     setStep(next);
+  };
+  const change = (part: Step) => {
+    go(part);
+    setChanging(true);
   };
 
   const heading = useRef<HTMLHeadingElement>(null);
@@ -175,12 +182,12 @@ export function HostForm({
         if (step === 'where') document.getElementById('location-name')?.focus();
         return setLocalError(problem);
       }
-      return go(checked ? 'check' : STEPS[STEPS.indexOf(step) + 1]);
+      return go(changing ? 'check' : STEPS[STEPS.indexOf(step) + 1]);
     }
     for (const which of STEPS) {
       const problem = problemWith(which, submittedAt);
       if (!problem) continue;
-      go(which);
+      if (which !== 'check') change(which);
       return setLocalError(problem);
     }
     setLocalError(null);
@@ -197,8 +204,9 @@ export function HostForm({
   };
 
   const number = STEPS.indexOf(step) + 1;
-  const first = editing ? step === 'check' : step === 'when';
-  const back = () => (first ? onCancel() : go(checked && step !== 'check' ? 'check' : STEPS[number - 2]));
+  const first = !changing && step === (editing ? 'check' : 'when');
+  const back = () => (first ? onCancel() : go(changing ? 'check' : STEPS[number - 2]));
+  const started = step !== 'when' || changing || picked !== null || timing.kind !== 'offset' || timing.minutes !== 10;
   const shownError = localError ?? (step === 'check' ? error : null);
   const title = { when: 'When are you praying?', where: 'Where will you be?', check: editing ? "Edit your jama'ah" : 'Ready to share?' }[step];
 
@@ -207,13 +215,13 @@ export function HostForm({
       {/* Down here so it's in view wherever they've scrolled to. */}
       {shownError && <Callout tone="error">{shownError}</Callout>}
       <button type="submit" form="host-form" disabled={offline && step === 'check'} className={PRIMARY}>
-        {step !== 'check' ? (checked ? 'Done' : 'Next') : editing ? 'Save changes' : 'Publish'}
+        {step !== 'check' ? (changing ? 'Done' : 'Next') : editing ? 'Save changes' : 'Publish'}
       </button>
     </div>
   );
 
   return (
-    <BottomSheet open={open} onClose={onCancel} labelledBy="create-title" footer={footer}>
+    <BottomSheet open={open} onClose={onCancel} onSwipeAway={started && !editing ? onPutAside : onCancel} labelledBy="create-title" footer={footer}>
       <form id="host-form" onSubmit={handleSubmit} noValidate>
         <div className="flex h-11 items-center justify-between">
           <button type="button" onClick={back} className="-ml-2 h-11 rounded-full px-2 font-semibold text-link">
@@ -361,14 +369,14 @@ export function HostForm({
                   label="When"
                   value={salah && preview ? `${SALAH_LABELS[salah]}, ${formatClock(preview)} ${dayName(preview, new Date(now))}` : 'Not set'}
                   detail={preview ? (preview.getTime() > now ? `In ${formatWait(minutesUntil(preview.toISOString(), now))}` : 'Already started') : ''}
-                  onChange={() => go('when')}
+                  onChange={() => change('when')}
                 />
-                <Summary label="Where" value={locationName.trim() || 'No name yet'} detail={notes.trim()} onChange={() => go('where')} />
+                <Summary label="Where" value={locationName.trim() || 'No name yet'} detail={notes.trim()} onChange={() => change('where')} />
                 <Summary
                   label="Good to know"
                   value={[sisters && "Sisters' space", wudu && 'Wudu nearby'].filter(Boolean).join(', ')}
                   detail={sisters ? (wudu ? '' : 'No wudu nearby') : wudu ? "No sisters' space" : "No sisters' space or wudu nearby"}
-                  onChange={() => go('where')}
+                  onChange={() => change('where')}
                 />
               </div>
               {warning && <Callout tone="warning">{warning}</Callout>}

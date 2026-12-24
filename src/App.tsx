@@ -426,7 +426,8 @@ export default function App() {
       setEditingId(null);
       setFormKey((k) => k + 1);
     }
-    if (!draft || editingId) {
+    // A form that was put aside keeps its pin, unless that was only ever where they were standing.
+    if (!draft || editingId || (userLocation && draft.source !== 'adjusted')) {
       const centre = map?.getCenter();
       const coords: Coords = userLocation ?? (centre ? [centre.lat, centre.lng] : FALLBACK_CENTER);
       setDraft({ coords, source: geo.coords ? 'gps' : manualLocation ? 'manual' : 'map' });
@@ -639,7 +640,7 @@ export default function App() {
   );
 
   // While a jama'ah is being edited, its draft pin stands in for it.
-  const onMap = useMemo(() => (editingId && draft ? visible.filter((b) => b.id !== editingId) : visible), [visible, editingId, draft]);
+  const onMap = useMemo(() => (editingId && mode !== 'browse' ? visible.filter((b) => b.id !== editingId) : visible), [visible, editingId, mode]);
   const accountOpened = useEver(panel === 'account');
   const mineOpened = useEver(panel === 'mine');
 
@@ -754,7 +755,7 @@ export default function App() {
             className="flex h-13.5 w-full items-center justify-center gap-2 rounded-[1.125rem] bg-brand text-[1.0625rem] font-semibold text-on-brand transition hover:bg-brand-strong active:scale-[0.98] disabled:opacity-70"
           >
             {publishing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Plus className="size-5" strokeWidth={2.6} aria-hidden />}
-            {publishing ? 'Publishing…' : "Host a Jama'ah"}
+            {publishing ? 'Publishing…' : draft && !editingId ? 'Carry on hosting' : "Host a Jama'ah"}
           </button>
         </div>
       )}
@@ -776,6 +777,7 @@ export default function App() {
           onPreview={setDraftLabel}
           onReady={markFormReady}
           onCancel={cancelCreate}
+          onPutAside={() => setMode('browse')}
           onSubmit={handleSubmit}
         />
       )}
