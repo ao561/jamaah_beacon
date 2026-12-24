@@ -36,7 +36,6 @@ export interface Message {
   body: string;
   /** A newer notification with the same tag takes the older one's place on the phone. */
   tag: string;
-  urgency: 'high' | 'normal';
 }
 
 const names: Record<string, string> = { Jumuah: "Jumu'ah" };
@@ -57,10 +56,9 @@ export function write(m: Claimed, now = Date.now()): Message | null {
   const at = clock(facts.iqamah_time, m.timezone, now);
   const place = facts.location_name;
   const hidden = m.hide_details;
-  const say = (title: string, body: string, discreet: string, urgency: Message['urgency'] = 'high'): Message => ({
+  const say = (title: string, body: string, discreet: string): Message => ({
     ...(hidden ? { title: discreet, body: 'Open to see the details.' } : { title, body }),
     tag: m.kind === 'joined' ? `${m.prayer_id}-joins` : m.prayer_id,
-    urgency,
   });
 
   switch (m.kind) {
@@ -87,7 +85,7 @@ export function write(m: Claimed, now = Date.now()): Message | null {
       const more = total - (m.details.from_count ?? total);
       if (more <= 0) return null;
       const people = `${more} more ${more === 1 ? 'person is' : 'people are'} coming`;
-      return say(people, `${total} in total for ${salah} at ${at}, ${place}`, people, 'normal');
+      return say(people, `${total} in total for ${salah} at ${at}, ${place}`, people);
     }
   }
 }

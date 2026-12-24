@@ -66,7 +66,8 @@ export function createHandler(settings: Settings, send: typeof fetch = fetch) {
           'content-type': 'application/octet-stream',
           'content-encoding': 'aes128gcm',
           ttl: String(Math.max(60, Math.round((Date.parse(m.expires_at) - Date.now()) / 1000))),
-          urgency: message.urgency,
+          // Anything less can wait until the phone is next picked up.
+          urgency: 'high',
           // Replaces an older one still on its way. At most 32 characters, which is an id without its dashes.
           topic: `${message.tag.endsWith('-joins') ? 'j' : ''}${m.prayer_id.replaceAll('-', '')}`.slice(0, 32),
         },
