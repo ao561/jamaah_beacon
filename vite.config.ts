@@ -48,6 +48,26 @@ function trimLeaflet(): Plugin {
   };
 }
 
+/**
+ * Icons draw themselves in one step. The library's own way reads its settings from several places the
+ * app doesn't use, which costs over 1 KB of the first download.
+ */
+function plainIcons(): Plugin {
+  return {
+    name: 'plain-icons',
+    apply: 'build',
+    transform(_code, id) {
+      if (!/lucide-react\/dist\/esm\/createLucideIcon\.m?js$/.test(id)) return null;
+      return {
+        code: `import { createElement } from 'react';
+const base = { xmlns: 'http://www.w3.org/2000/svg', width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+export default (icon) => (props) => createElement('svg', { ...base, ...props }, icon.node.map(([tag, attrs]) => createElement(tag, attrs)));`,
+        map: null,
+      };
+    },
+  };
+}
+
 /** Publishes service-worker.js as /sw.js, with the list of files this build is made of. */
 function serviceWorker(): Plugin {
   return {
@@ -82,6 +102,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwindcss(),
     trimLeaflet(),
+    plainIcons(),
     headStart(loadEnv(mode, root, 'VITE_')),
     serviceWorker(),
     // Uploads source maps to Sentry, so crash reports show real file names and lines, then deletes

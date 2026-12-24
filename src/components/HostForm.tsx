@@ -2,10 +2,10 @@ import { Droplets, MapPin, Move, Repeat, Users, WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useEvent } from '../hooks/useEvent';
 import { useNow } from '../hooks/useNow';
-import { usePlaces } from '../hooks/usePlaces';
+import { useKept } from '../hooks/useKept';
 import { IQAMAH_OFFSETS, LOOKAHEAD_MINUTES, SALAH_LABELS, startLabel } from '../lib/config';
 import { onDayOf, resolveIqamah, toTimeInput, type IqamahChoice } from '../lib/iqamah';
-import { syncPlaces, type SavedPlace } from '../lib/places';
+import { places as savedPlaces, type SavedPlace } from '../lib/places';
 import { getPrayerSettings, METHODS, resetPrayerSettings, savePrayerSettings, type PrayerSettings } from '../lib/prayerSettings';
 import { describeWindow, jumuahComing, nextTimeFor, suggestSalah, timingWarning } from '../lib/prayerTimes';
 import { formatWait, minutesUntil } from '../lib/stage';
@@ -111,7 +111,7 @@ export function HostForm({
   const [wudu, setWudu] = useState(initial?.wudu_nearby ?? false);
   const [repeat, setRepeat] = useState(false);
   const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
-  const { places } = usePlaces();
+  const { items: places } = useKept(savedPlaces);
   const [placeId, setPlaceId] = useState<string | null>(null);
   const place = places.find((p) => p.id === placeId);
   const [allPlaces, setAllPlaces] = useState(false);
@@ -138,7 +138,7 @@ export function HostForm({
     setSettingsVersion((v) => v + 1);
   };
 
-  useEffect(() => void syncPlaces(), []);
+  useEffect(() => void savedPlaces.sync(), []);
   const pickPlace = (next: SavedPlace | null) => {
     setPlaceId(next?.id ?? null);
     setLocationName(next?.name ?? '');

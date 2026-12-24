@@ -47,7 +47,8 @@ export function createHandler(settings: Settings, send: typeof fetch = fetch) {
     const message = write(m);
     if (!message) return 'drop';
 
-    const navigate = `${appUrl}/?b=${m.prayer_id}`;
+    const about = m.kind === 'series' || m.kind === 'ended' ? m.beacon?.id : m.prayer_id;
+    const navigate = about ? `${appUrl}/?b=${about}` : `${appUrl}/`;
     // Laid out so that newer iPhones can show it by themselves ("declarative web push"). Everywhere
     // else the app's service worker reads the same thing.
     const payload = JSON.stringify({

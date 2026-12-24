@@ -12,7 +12,7 @@ const reopen = async () => {
   vi.resetModules();
   places = await import('./places');
 };
-const names = () => places.getSaved().places.map((p) => p.name);
+const names = () => places.places.get().items.map((p) => p.name);
 const library = { name: 'Library', notes: null, latitude: 51.5, longitude: -0.1, sisters: true, wudu: false };
 const add = (name: string, latitude = 51.5) => places.savePlace({ ...library, name, latitude });
 
@@ -31,7 +31,7 @@ describe('on this phone', () => {
     add(' Gym ');
     await reopen();
     expect(names()).toEqual(['Gym', 'Library']);
-    expect(places.getSaved().places[0].id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(places.places.get().items[0].id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -50,11 +50,11 @@ describe('on this phone', () => {
 
   it('renames and removes, and survives damaged storage', async () => {
     add('Library');
-    const [{ id }] = places.getSaved().places;
+    const [{ id }] = places.places.get().items;
     places.renamePlace(id, ' ');
     places.renamePlace(id, 'Quiet room');
     expect(names()).toEqual(['Quiet room']);
-    places.removePlace(id);
+    places.places.remove(id);
     expect(names()).toEqual([]);
     store.saved_places = '{"places":[null,{"id":1}]}';
     await reopen();
@@ -76,15 +76,15 @@ describe('with an account', () => {
       return account;
     });
     add('Library');
-    await places.keepWithAccount('me');
+    await places.places.keepWith('me');
   });
 
   it('sends changes, and picks up ones from other devices', async () => {
     add('Gym');
-    await places.syncPlaces();
+    await places.places.sync();
     expect(account!.map((p) => p.name)).toEqual(['Gym', 'Library']);
     account = [{ ...library, id: 'other', name: 'From my laptop' }, ...account!.slice(0, 1)];
-    await places.syncPlaces();
+    await places.places.sync();
     expect(names()).toEqual(['From my laptop', 'Gym']);
   });
 
@@ -92,16 +92,16 @@ describe('with an account', () => {
     const online = rpc.getMockImplementation()!;
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     rpc.mockRejectedValue(new Error('offline'));
-    const [{ id }] = places.getSaved().places;
+    const [{ id }] = places.places.get().items;
     add('Gym');
-    places.removePlace(id);
-    await places.syncPlaces();
+    places.places.remove(id);
+    await places.places.sync();
     expect(names()).toEqual(['Gym']);
     await reopen();
     rpc.mockImplementation(online);
-    await places.syncPlaces();
+    await places.places.sync();
     expect(account!.map((p) => p.name)).toEqual(['Gym']);
-    expect(places.getSaved().unsent).toEqual({ saved: [], removed: [] });
+    expect(places.places.get().unsent).toEqual({ saved: [], removed: [] });
   });
 
   it("doesn't lose what's changed while it's sending", async () => {
@@ -112,9 +112,9 @@ describe('with an account', () => {
       return answer(...args);
     });
     add('Gym');
-    const sync = places.syncPlaces();
+    const sync = places.places.sync();
     await vi.waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
-    places.renamePlace(places.getSaved().places[0].id, 'New gym');
+    places.renamePlace(places.places.get().items[0].id, 'New gym');
     add('Park');
     release();
     await sync;
@@ -124,18 +124,18 @@ describe('with an account', () => {
 
   it('stays on this phone when switched off, here or elsewhere', async () => {
     account = null;
-    await places.syncPlaces();
-    expect(places.getSaved()).toMatchObject({ account: null, places: [{ name: 'Library' }] });
+    await places.places.sync();
+    expect(places.places.get()).toMatchObject({ account: null, items: [{ name: 'Library' }] });
   });
 
   it('leaves the phone on signing out, and never reaches the next account', async () => {
     signedInAs = 'someone else';
     rpc.mockClear();
-    await places.syncPlaces();
+    await places.places.sync();
     expect(rpc).not.toHaveBeenCalled();
     expect(names()).toEqual([]);
     add('Mine');
-    places.dropAccountPlaces();
+    places.places.drop();
     expect(names()).toEqual(['Mine']);
   });
 });

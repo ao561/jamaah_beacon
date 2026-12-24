@@ -299,7 +299,7 @@ function PrivacyNotice() {
         </p>
         <p>
           <strong>With an account</strong> we store your email (to sign you in), the display name you choose, and which
-          beacons you host or join. Places you save are only stored if you choose to keep them with your account. Because these are prayer gatherings, this can reveal your religion, which is
+          beacons you host or join. Places you save and jama'ahs you follow are only stored if you choose to keep them with your account. Because these are prayer gatherings, this can reveal your religion, which is
           special-category data. We only process it with your explicit consent, given when you sign in.
         </p>
         <p>

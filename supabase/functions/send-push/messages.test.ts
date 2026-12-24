@@ -69,3 +69,47 @@ describe('write', () => {
     for (const m of kinds) expect(say({ ...m, hide_details: true })).not.toMatch(/Asr|Library|16:|jama/i);
   });
 });
+
+describe('write, for people who follow', () => {
+  const friday = { salah_name: 'Jumuah', location_name: 'Library', time_of_day: '13:15', days: [5], timezone: 'Europe/London' };
+  const next = { ...asr, id: 'day', salah_name: 'Jumuah', location_name: 'Library', iqamah_time: '2026-12-25T13:15:00Z' };
+  const series = (details: Claimed['details'], more: Partial<Claimed> = {}) => row('series', { details, series: friday, beacon: null, ...more });
+
+  it("says it's on", () => {
+    expect(say(row('on'))).toBe('Asr at 16:15 today | Library, 2nd floor. Are you coming?');
+    expect(say(row('on', { beacon: next }))).toBe("Jumu'ah at 13:15 tomorrow | Library. Are you coming?");
+  });
+
+  it('says when a day is off', () => {
+    expect(say(row('cancelled', { beacon: null, details: { ...asr, role: 'follower' } }))).toBe('No Asr today | The one at 16:15 is cancelled. Library, 2nd floor');
+    expect(say(row('cancelled', { beacon: null, details: { ...next, role: 'follower' } }))).toBe("No Jumu'ah tomorrow | The one at 13:15 is cancelled. Library");
+  });
+
+  it('says when every day changes', () => {
+    expect(say(series({ from_time: '13:00', moved: false }))).toBe("Jumu'ah is now at 13:15 | Every Friday, Library. It was 13:00.");
+    expect(say(series({ from_time: '13:15', moved: true }))).toBe("Jumu'ah has moved | It's now at Library, every Friday at 13:15.");
+    expect(say(series({ from_time: '13:00', moved: true }))).toBe("Jumu'ah has a new time and place | Every Friday at 13:15, Library.");
+    expect(say(series({ from_time: '13:15', moved: false }))).toBeNull();
+    expect(say(series({ from_time: '13:00' }, { series: null }))).toBeNull();
+  });
+
+  it("says when the posted day isn't like the rest", () => {
+    const dhuhr = { ...friday, salah_name: 'Dhuhr', days: [1, 2, 3, 4, 5], time_of_day: '15:30' };
+    const today = { ...asr, salah_name: 'Dhuhr', iqamah_time: '2026-12-24T16:30:00Z' };
+    expect(say(series({ from_time: '16:30', moved: false }, { series: dhuhr, beacon: today }))).toBe(
+      "Dhuhr is now at 15:30 | Every weekday, Library. It was 16:30. Today's is at 16:30.",
+    );
+  });
+
+  it('says when it ends', () => {
+    const ended = (more: Partial<Claimed> = {}, details = {}) => row('ended', { details: { ...friday, days: [3, 1], ...details }, beacon: null, ...more });
+    expect(say(ended())).toBe("Jumu'ah has ended | It was every Monday and Wednesday at 13:15, Library.");
+    expect(say(ended({ beacon: next }))).toBe("Jumu'ah is ending | The last one is at 13:15 tomorrow, Library.");
+    expect(say(ended({}, { reported: true }))).toBe("Jumu'ah was taken down | People reported a problem with Library. Don't rely on it.");
+  });
+
+  it('hides details', () => {
+    expect(say(row('on', { hide_details: true }))).toBe('One you follow is on soon | Open to see the details.');
+    expect(say(series({ from_time: '13:00' }, { hide_details: true }))).toBe('The time has changed | Open to see the details.');
+  });
+});

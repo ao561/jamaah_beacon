@@ -2,6 +2,7 @@
 // supabase/migrations/0010_notifications.sql and supabase/functions/send-push.
 
 import { rpc } from './api';
+import { followedIds, follows } from './follows';
 import { getPlatform, isStandalone } from './install';
 import { getMemberships, getRegularHosts } from './memberships';
 import { PUSH_KEY, PUSH_STORE } from './pushState';
@@ -16,6 +17,8 @@ export interface PushSettings {
   /** Local times, like "22:00", or null. */
   quiet: { from: string; to: string } | null;
   hideDetails: boolean;
+  /** About regular jama'ahs they follow, agreed to separately. `before`: minutes before to say it's on, or null. */
+  follow?: { before: 60 | 180 | null } | null;
 }
 
 export const DEFAULT_PUSH_SETTINGS: PushSettings = {
@@ -92,8 +95,10 @@ async function subscription(): Promise<PushSubscription> {
   return pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
 }
 
-/** Sends this phone's address, its choices, and proof of what it joined or hosts. */
+/** Sends this phone's address, its choices, proof of what it joined or hosts, and what it follows if that's been agreed to. */
 async function save(secret: string, settings: PushSettings): Promise<void> {
+  const { follow } = settings;
+  if (follow) await follows.sync();
   const { endpoint, keys } = (await subscription()).toJSON();
   const proof = (entries: [string, string | null][]) => entries.flatMap(([id, token]) => (token ? [{ id, token }] : [])).slice(-100);
   await rpc('save_push', {
@@ -107,6 +112,7 @@ async function save(secret: string, settings: PushSettings): Promise<void> {
       quiet_to: settings.quiet?.to ?? null,
       hide_details: settings.hideDetails,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      follows: follow ? { minutes: follow.before, series: followedIds() } : null,
     },
     beacons: proof(Object.entries(getMemberships()).map(([id, m]) => [id, m.token])),
     regulars: proof(Object.entries(getRegularHosts())),

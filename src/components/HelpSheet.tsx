@@ -11,7 +11,7 @@ const STEPS = [
   },
   {
     title: 'Count yourself in',
-    body: 'You get the time, the exact spot and walking directions. Tapping "Count me in" lets the host know to expect you.',
+    body: 'You get the time, the exact spot and walking directions. Tapping "Count me in" lets the host know to expect you. If it repeats and you come often, follow it.',
   },
   {
     title: 'Or host your own',

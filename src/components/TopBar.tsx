@@ -1,4 +1,4 @@
-import { Bell, CircleHelp, Clock, Menu, Moon, Search, Sun, UserRound, X } from 'lucide-react';
+import { Bell, CalendarClock, CircleHelp, Clock, Menu, Moon, Search, Sun, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ThemePref } from '../lib/theme';
 import { Logo } from './Logo';
@@ -9,6 +9,7 @@ interface Props {
   onToggleTheme: () => void;
   onHelp: () => void;
   onTimes: () => void;
+  onMine: () => void;
   /** Omitted while notifications aren't on offer. */
   onNotifications?: () => void;
   /** Omitted when there's nothing to search with. */
@@ -21,7 +22,7 @@ const FLOATING = 'pointer-events-auto rounded-full bg-card shadow-float md:shado
 const ROUND = `${FLOATING} grid size-12 shrink-0 place-items-center text-ink md:border md:border-line`;
 
 /** The app's name, and one menu for help, theme and account. Sits at the top of the panel on wide screens. */
-export function TopBar({ demo, theme, onToggleTheme, onHelp, onTimes, onNotifications, onSearch, account }: Props) {
+export function TopBar({ demo, theme, onToggleTheme, onHelp, onTimes, onMine, onNotifications, onSearch, account }: Props) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -80,6 +81,9 @@ export function TopBar({ demo, theme, onToggleTheme, onHelp, onTimes, onNotifica
                   {account.signedIn ? 'Your account' : 'Sign in (optional)'}
                 </MenuItem>
               )}
+              <MenuItem icon={<CalendarClock className="size-5" />} onClick={choose(onMine)}>
+                My jama'ahs
+              </MenuItem>
               <MenuItem icon={<Clock className="size-5" />} onClick={choose(onTimes)}>
                 Prayer times
               </MenuItem>

@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { useKept } from '../hooks/useKept';
+import { follows } from '../lib/follows';
 import { getPlatform } from '../lib/install';
 import {
   changePush,
@@ -14,6 +16,8 @@ import { BottomSheet } from './BottomSheet';
 import { InstallHelp } from './InstallHelp';
 import { Callout, CARD, INPUT, PRIMARY, SECONDARY, SheetHeader, Switch } from './ui';
 
+const FOLLOW_DEFAULT = { before: 60 } as const;
+
 const message = (err: unknown) => (err as { message?: string } | null)?.message ?? 'Something went wrong. Please try again.';
 
 interface Props {
@@ -26,6 +30,7 @@ export function NotificationsSheet({ offline, onClose, notify }: Props) {
   const [status, setStatus] = useState(pushStatus);
   const [settings, setSettings] = useState<PushSettings>(() => pushSettings() ?? DEFAULT_PUSH_SETTINGS);
   const [busy, setBusy] = useState(false);
+  const following = useKept(follows).items.some((f) => !f.ended);
   const [error, setError] = useState<string | null>(null);
 
   const attempt = async (work: () => Promise<void>) => {
@@ -43,7 +48,10 @@ export function NotificationsSheet({ offline, onClose, notify }: Props) {
 
   const turnOn = () =>
     attempt(async () => {
-      const on = await turnOnPush(settings);
+      // What they've just read covers ones they follow, if there are any.
+      const next = { ...settings, follow: following ? FOLLOW_DEFAULT : null };
+      const on = await turnOnPush(next);
+      setSettings(next);
       setStatus(pushStatus());
       if (on) notify('success', 'Notifications are on.');
     });
@@ -106,8 +114,9 @@ export function NotificationsSheet({ offline, onClose, notify }: Props) {
             <div className="space-y-2 rounded-[1.125rem] bg-sand p-3.5 text-sm">
               <p className="font-semibold">What we'd store</p>
               <p>
-                This phone's notification address, your choices, and which jama'ahs this phone joins or hosts. That could suggest your religion, so we only do
-                it if you agree. We don't store your name or email with it.
+                This phone's notification address, your choices, and which jama'ahs this phone joins or hosts
+                {following && ', and which regular ones it follows. Following shows a habit, such as where you pray every Friday'}. That could suggest your
+                religion, so we only do it if you agree. We don't store your name or email with it.
               </p>
               <p>
                 Each jama'ah is forgotten about a day after it starts. The rest is deleted when you turn this off, or after 90 days without opening the app.{' '}
@@ -124,6 +133,19 @@ export function NotificationsSheet({ offline, onClose, notify }: Props) {
 
         {status === 'on' && (
           <>
+            {following && !settings.follow && (
+              <div className="space-y-3 rounded-[1.125rem] bg-sand p-3.5 text-sm">
+                <p className="font-semibold">Hear about jama'ahs you follow?</p>
+                <p>
+                  We'd tell you an hour before one is on, and if it changes, is cancelled or ends. For that we'd also store which regular jama'ahs this phone
+                  follows. That shows a habit, such as where you pray every Friday, so we only do it if you agree. It's deleted when you unfollow them or
+                  turn this off.
+                </p>
+                <button type="button" onClick={() => change({ follow: FOLLOW_DEFAULT })} disabled={busy || offline} className={PRIMARY}>
+                  Agree and turn on
+                </button>
+              </div>
+            )}
             <div className={`${CARD} divide-y divide-line`}>
               <Row label="Remind me">
                 <select
@@ -145,6 +167,25 @@ export function NotificationsSheet({ offline, onClose, notify }: Props) {
               <Switch checked={settings.joins} onChange={(joins) => change({ joins })} label="People joining yours" />
             </div>
 
+            {settings.follow && (
+              <div className={`${CARD} divide-y divide-line`}>
+                <Switch checked onChange={() => change({ follow: null })} label="Regular ones you follow" />
+                <Row label="Say it's on">
+                  <select
+                    aria-label="Say it's on"
+                    value={settings.follow.before ?? ''}
+                    disabled={offline}
+                    onChange={(e) => change({ follow: { before: e.target.value ? (Number(e.target.value) as 60 | 180) : null } })}
+                    className={`${INPUT} w-auto! py-2!`}
+                  >
+                    <option value="">Never</option>
+                    <option value={60}>1 hour before</option>
+                    <option value={180}>3 hours before</option>
+                  </select>
+                </Row>
+              </div>
+            )}
+
             <div>
               <div className={`${CARD} divide-y divide-line`}>
                 <Switch checked={settings.quiet !== null} onChange={(on) => change({ quiet: on ? DEFAULT_PUSH_SETTINGS.quiet : null })} label="Quiet hours" />
@@ -159,7 +200,7 @@ export function NotificationsSheet({ offline, onClose, notify }: Props) {
                 )}
               </div>
               <p className="mt-2 px-1 text-sm text-muted">
-                These only hold back "people joining". Reminders, changes and cancellations always come, so you don't miss Fajr.
+                These only hold back "people joining". Everything else always comes, so you don't miss Fajr.
               </p>
             </div>
 

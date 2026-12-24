@@ -6,20 +6,33 @@ export interface BeaconFacts {
   iqamah_time: string;
 }
 
+/** A regular jama'ah as a whole. */
+export interface SeriesFacts {
+  salah_name: string;
+  location_name: string;
+  /** "13:15", where it's held. */
+  time_of_day: string;
+  /** 0 is Sunday. */
+  days: number[];
+}
+
 /** A row from the database's claim_push. */
 export interface Claimed {
   id: number;
-  kind: 'reminder' | 'changed' | 'cancelled' | 'joined';
+  /** on: one they follow is on later. series, ended: about all of its days. */
+  kind: 'reminder' | 'changed' | 'cancelled' | 'joined' | 'on' | 'series' | 'ended';
+  /** For series and ended, the series. */
   prayer_id: string;
-  details: Partial<BeaconFacts> & {
-    /** changed: the time they last knew, and whether the place changed. */
+  details: Partial<BeaconFacts & SeriesFacts> & {
+    /** changed, series: the time they last knew, and whether the place changed. */
     from_time?: string;
     moved?: boolean;
     /** joined: how many there were when they were last told. */
     from_count?: number;
-    /** cancelled: taken down after reports, and who this is for. */
+    /** cancelled, ended: taken down after reports. */
     reported?: boolean;
-    role?: 'host' | 'attendee';
+    /** cancelled: who this is for. */
+    role?: 'host' | 'attendee' | 'follower';
   };
   expires_at: string;
   endpoint: string;
@@ -27,8 +40,9 @@ export interface Claimed {
   auth: string;
   timezone: string;
   hide_details: boolean;
-  /** Null once it's gone. */
-  beacon: (BeaconFacts & { attendee_count: number }) | null;
+  /** Null once it's gone. For series and ended, the next day that's been posted, if any. */
+  beacon: (BeaconFacts & { id?: string; attendee_count: number }) | null;
+  series?: (SeriesFacts & { timezone: string }) | null;
 }
 
 export interface Message {
@@ -40,6 +54,17 @@ export interface Message {
 
 const names: Record<string, string> = { Jumuah: "Jumu'ah" };
 
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** "every Friday", "every Monday and Wednesday". */
+function every(days: number[]): string {
+  if (days.length === 7) return 'every day';
+  // The week starts on Monday.
+  const names = [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS[d]);
+  if (names.join() === 'Monday,Tuesday,Wednesday,Thursday,Friday') return 'every weekday';
+  return `every ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ` : ''}${names.at(-1)}`;
+}
+
 /** "16:15", or "06:45 tomorrow", where the phone is. */
 function clock(iso: string, timeZone: string, now: number): string {
   const day = (at: number) => new Date(at).toLocaleDateString('en-CA', { timeZone });
@@ -50,6 +75,7 @@ function clock(iso: string, timeZone: string, now: number): string {
 
 /** Null when there's nothing left worth saying, such as a time that was changed and changed back. */
 export function write(m: Claimed, now = Date.now()): Message | null {
+  if (m.kind === 'series' || m.kind === 'ended') return writeSeries(m, now);
   const facts = m.kind === 'cancelled' ? (m.details as BeaconFacts) : m.beacon;
   if (!facts) return null;
   const salah = names[facts.salah_name] ?? facts.salah_name;
@@ -75,11 +101,20 @@ export function write(m: Claimed, now = Date.now()): Message | null {
       if (retimed) return say(`${salah} is now at ${at}`, `It was ${was}. ${place}`, 'The time has changed');
       return say(`${salah} at ${at} has moved`, `It's now at ${place}`, 'The place has changed');
     }
+    case 'on':
+      return say(`${salah} at ${at}${at.includes(' ') ? '' : ' today'}`, `${place}. Are you coming?`, 'One you follow is on soon');
     case 'cancelled':
+      if (m.details.role === 'follower' && !m.details.reported) {
+        return say(`No ${salah} ${at.includes(' ') ? 'tomorrow' : 'today'}`, `The one at ${at.split(' ')[0]} is cancelled. ${place}`, 'One you follow is cancelled');
+      }
       if (!m.details.reported) return say(`Cancelled: ${salah} at ${at}`, place, "One you joined is cancelled");
       return m.details.role === 'host'
         ? say(`Your ${salah} jama'ah was taken down`, `Several people reported ${place}, ${at}.`, 'One you host was taken down')
-        : say(`Taken down: ${salah} at ${at}`, `People reported a problem with ${place}. Don't rely on it.`, 'One you joined was taken down');
+        : say(
+            `Taken down: ${salah} at ${at}`,
+            `People reported a problem with ${place}. Don't rely on it.`,
+            `One you ${m.details.role === 'follower' ? 'follow' : 'joined'} was taken down`,
+          );
     case 'joined': {
       const total = m.beacon!.attendee_count;
       const more = total - (m.details.from_count ?? total);
@@ -88,4 +123,36 @@ export function write(m: Claimed, now = Date.now()): Message | null {
       return say(people, `${total} in total for ${salah} at ${at}, ${place}`, people);
     }
   }
+}
+
+/** About every day of a regular jama'ah, for people who follow it. */
+function writeSeries(m: Claimed, now: number): Message | null {
+  const facts = m.kind === 'ended' ? (m.details as SeriesFacts) : m.series;
+  if (!facts) return null;
+  const salah = names[facts.salah_name] ?? facts.salah_name;
+  const { location_name: place, time_of_day: time } = facts;
+  const often = every(facts.days);
+  const say = (title: string, body: string, discreet: string): Message => ({
+    ...(m.hide_details ? { title: discreet, body: 'Open to see the details.' } : { title, body }),
+    tag: m.prayer_id,
+  });
+  /** Today's or tomorrow's, when it's already posted. */
+  const next = m.beacon && clock(m.beacon.iqamah_time, m.timezone, now);
+
+  if (m.kind === 'ended') {
+    if (m.details.reported) return say(`${salah} was taken down`, `People reported a problem with ${place}. Don't rely on it.`, 'One you follow was taken down');
+    if (next) return say(`${salah} is ending`, `The last one is at ${next}, ${place}.`, 'One you follow is ending');
+    return say(`${salah} has ended`, `It was ${often} at ${time}, ${place}.`, 'One you follow has ended');
+  }
+
+  const { from_time: from, moved } = m.details;
+  const retimed = from !== undefined && from !== time;
+  if (!retimed && !moved) return null;
+  // The day that's posted can differ: the new time may already have passed on it.
+  const at = m.beacon && clock(m.beacon.iqamah_time, m.series!.timezone, now);
+  const except = retimed && at && at.split(' ')[0] !== time ? ` ${at.includes(' ') ? "Tomorrow's" : "Today's"} is at ${at.split(' ')[0]}.` : '';
+  const From = often[0].toUpperCase() + often.slice(1);
+  if (retimed && moved) return say(`${salah} has a new time and place`, `${From} at ${time}, ${place}.${except}`, 'The time and place have changed');
+  if (retimed) return say(`${salah} is now at ${time}`, `${From}, ${place}. It was ${from}.${except}`, 'The time has changed');
+  return say(`${salah} has moved`, `It's now at ${place}, ${often} at ${time}.`, 'The place has changed');
 }

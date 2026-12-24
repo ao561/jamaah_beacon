@@ -728,7 +728,7 @@ export default function App() {
   };
 
   // Panels replace whatever sheet is open (the host form keeps its state, just hidden).
-  const openPanel = (next: 'account' | 'help' | 'search' | 'times' | 'notifications' | 'places') => {
+  const openPanel = (next: NonNullable<typeof panel>) => {
     closeOpen();
     if (mode !== 'browse') setMode('browse');
     setPanel(next);
@@ -778,6 +778,7 @@ export default function App() {
       onStopRegular={handleStopRegular}
       onShare={handleShare}
       onReport={handleReport}
+      onNotifications={() => openPanel('notifications')}
       onClose={closeDetails}
     />
   );
@@ -843,6 +844,7 @@ export default function App() {
         onToggleTheme={theme.toggle}
         onHelp={openHelp}
         onTimes={() => openPanel('times')}
+        onMine={() => openPanel('mine')}
         onNotifications={pushOffered() ? () => openPanel('notifications') : undefined}
         onSearch={MAPTILER_KEY ? () => openPanel('search') : undefined}
         account={accountsAvailable ? { signedIn: auth.userId !== null, onOpen: openAccount } : undefined}
@@ -881,7 +883,7 @@ export default function App() {
           aria-label={locateLabel}
           title={locateLabel}
           style={{ '--sheet-height': bottomInset } as CSSProperties}
-          className="fixed right-3.5 bottom-[calc(var(--sheet-height)+0.875rem)] z-[1000] grid size-12 place-items-center rounded-full bg-card text-link shadow-float hover:bg-sand md:right-5 md:bottom-5"
+          className="fixed right-3.5 bottom-[calc(var(--sheet-height)+0.875rem)] [header:has([aria-expanded=true])~&]:invisible z-[1000] grid size-12 place-items-center rounded-full bg-card text-link shadow-float hover:bg-sand md:right-5 md:bottom-5"
         >
           {userLocation ? <LocateFixed className="size-5.5" /> : <LocateOff className="size-5.5" />}
         </button>
@@ -996,6 +998,9 @@ export default function App() {
       {mineOpened && (
         <MyJamaahsSheet
           open={panel === 'mine'}
+          userId={auth.userId}
+          offline={!online}
+          onSignIn={accountsAvailable ? openAccount : undefined}
           onClose={closePanel}
           onSelect={openFromMine}
           onStopRegular={stopRegular}

@@ -2,16 +2,17 @@ import { BadgeCheck, Bookmark, Check, ChevronLeft, Flag, LoaderCircle, Navigatio
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNow, useNowAt } from '../hooks/useNow';
 import { usePhoto } from '../hooks/usePhoto';
-import { usePlaces } from '../hooks/usePlaces';
+import { useKept } from '../hooks/useKept';
 import { SALAH_LABELS, startLabel } from '../lib/config';
 import { formatCountdown, upcomingDays } from '../lib/countdown';
 import { distanceMeters, formatDistance, formatWalk, isWalkable, walkingDirectionsUrl } from '../lib/geo';
 import type { Membership } from '../lib/memberships';
-import { findSaved, MAX_PLACES, savePlace } from '../lib/places';
+import { findSaved, MAX_PLACES, places, savePlace } from '../lib/places';
 import { REPORT_REASONS, type ReportReason } from '../lib/reports';
 import { formatWait, getStage, minutesUntil } from '../lib/stage';
 import { dayName, formatAgo, formatClock, formatDays, getStatus, msUntil, statusMoments } from '../lib/time';
 import type { Beacon, Coords } from '../lib/types';
+import { FollowButton } from './FollowButton';
 import { QiblaCard } from './QiblaCard';
 
 /** From here the wait is counted down in seconds. */
@@ -42,6 +43,7 @@ interface Props {
   onStopRegular: (beacon: Beacon) => void;
   onShare: (beacon: Beacon) => void;
   onReport: (id: string, reason: ReportReason) => void;
+  onNotifications: () => void;
   onClose: () => void;
   /** In a card of its own beside the map, rather than in place of the list. */
   card: boolean;
@@ -69,6 +71,7 @@ function Details({
   onStopRegular,
   onShare,
   onReport,
+  onNotifications,
   onClose,
   card,
 }: Props) {
@@ -257,6 +260,8 @@ function Details({
           </div>
         )}
 
+        {beacon.regular_id && !isHost && !pending && <FollowButton beacon={beacon} onNotifications={onNotifications} />}
+
         {beacon.photo_updated_at && <SpotPhoto beacon={beacon} />}
 
         <QiblaCard coords={coords} showingOnMap={qiblaOnMap} onToggleMap={onToggleQibla} />
@@ -300,7 +305,7 @@ function Timing({ beacon }: { beacon: Beacon }) {
 
 /** For hosting here again without typing it all in. It's only ever for the host: see lib/places.ts. */
 function SavePlaceButton({ beacon }: { beacon: Beacon }) {
-  const { places } = usePlaces();
+  const { items } = useKept(places);
   const [full, setFull] = useState(false);
   const place = {
     name: beacon.location_name,
@@ -310,7 +315,7 @@ function SavePlaceButton({ beacon }: { beacon: Beacon }) {
     sisters: beacon.sisters_friendly,
     wudu: beacon.wudu_nearby,
   };
-  if (findSaved(place, places)) {
+  if (findSaved(place, items)) {
     return (
       <p role="status" className="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-muted">
         <Check className="size-4" aria-hidden /> Saved. Pick it next time you host

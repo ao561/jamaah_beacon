@@ -5,10 +5,16 @@ import { SALAH_LABELS } from '../lib/config';
 import { dayName, formatClock, formatDays, getStatus } from '../lib/time';
 import type { Prayer, SalahName } from '../lib/types';
 import { BottomSheet } from './BottomSheet';
+import { FollowedList } from './FollowedList';
 import { CARD, SheetHeader } from './ui';
 
 interface Props {
   open: boolean;
+  /** Null when signed out: then there's only what's on this phone. */
+  userId: string | null;
+  offline: boolean;
+  /** Omitted when there are no accounts. */
+  onSignIn?: () => void;
   onClose: () => void;
   /** Open a beacon on the map. */
   onSelect: (beacon: Prayer) => void;
@@ -17,7 +23,7 @@ interface Props {
   notify: (tone: 'success' | 'error', text: string) => void;
 }
 
-export function MyJamaahsSheet({ open, onClose, onSelect, onStopRegular, onOpenPlaces, notify }: Props) {
+export function MyJamaahsSheet({ open, userId, offline, onSignIn, onClose, onSelect, onStopRegular, onOpenPlaces, notify }: Props) {
   const [data, setData] = useState<MyJamaahs | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -31,8 +37,8 @@ export function MyJamaahsSheet({ open, onClose, onSelect, onStopRegular, onOpenP
   }, [notify]);
 
   useEffect(() => {
-    if (open) void load();
-  }, [open, load]);
+    if (open && userId) void load();
+  }, [open, userId, load]);
 
   const toggleRegular = async (regular: RegularSummary) => {
     setBusyId(regular.id);
@@ -52,7 +58,18 @@ export function MyJamaahsSheet({ open, onClose, onSelect, onStopRegular, onOpenP
       <div className="space-y-6">
         <SheetHeader id="mine-title" title="My jama'ahs" onClose={onClose} />
 
-        {!data ? (
+        {open && <FollowedList userId={userId} offline={offline} onSignIn={onSignIn} onSelect={onSelect} />}
+
+        {!userId ? (
+          onSignIn && (
+            <p className="text-sm text-muted">
+              <button type="button" onClick={onSignIn} className="min-h-6 font-semibold text-link underline underline-offset-4">
+                Sign in
+              </button>{' '}
+              to see the ones you host and join here too.
+            </p>
+          )
+        ) : !data ? (
           <div className="grid h-32 place-items-center">
             <LoaderCircle className="size-5 animate-spin text-muted" />
           </div>
