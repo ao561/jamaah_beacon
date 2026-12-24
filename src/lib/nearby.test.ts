@@ -19,6 +19,11 @@ describe('nearby', () => {
     expect(nearby([at(1), at(8)], HERE)).toMatchObject({ radiusKm: 10, beacons: { length: 2 } });
   });
 
+  it('keeps to a distance that was chosen', () => {
+    expect(nearby([at(0.5), at(4), at(9)], HERE, 5)).toMatchObject({ radiusKm: 5, beacons: { length: 2 } });
+    expect(nearby([at(9)], HERE, 5)).toEqual({ radiusKm: 5, beacons: [] });
+  });
+
   it('never includes another city', () => {
     expect(nearby([at(60), at(300)], HERE)).toEqual({ radiusKm: 25, beacons: [] });
   });

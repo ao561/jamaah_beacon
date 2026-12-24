@@ -3,17 +3,18 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useEvent } from '../hooks/useEvent';
 import { useNow } from '../hooks/useNow';
 import { IQAMAH_OFFSETS, LOOKAHEAD_MINUTES, SALAH_LABELS, startLabel } from '../lib/config';
+import { resolveIqamah, toTimeInput, type IqamahChoice } from '../lib/iqamah';
 import { getPrayerSettings, METHODS, resetPrayerSettings, savePrayerSettings, type PrayerSettings } from '../lib/prayerSettings';
-import { describeWindow, suggestSalah, timingWarning } from '../lib/prayerTimes';
+import { describeWindow, jumuahComing, nextTimeFor, suggestSalah, timingWarning } from '../lib/prayerTimes';
 import { formatWait, minutesUntil } from '../lib/stage';
-import { addMinutes, formatClock, formatDays, isFriday, resolveIqamah, toTimeInput, type IqamahChoice } from '../lib/time';
+import { addMinutes, dayName, formatClock, formatDays, formatWhen, isFriday } from '../lib/time';
 import { SALAH_NAMES, type Beacon, type Coords, type NewPrayer, type SalahName } from '../lib/types';
 import { BottomSheet } from './BottomSheet';
 import { PhotoPicker, type PhotoChange } from './PhotoPicker';
 import { PrayerSettingsPanel } from './PrayerSettingsPanel';
 import { Callout, CARD, INPUT, PRIMARY, Switch } from './ui';
 
-export type PinSource = 'gps' | 'manual' | 'map' | 'adjusted' | 'existing';
+export type PinSource = 'gps' | 'manual' | 'place' | 'map' | 'adjusted' | 'existing';
 
 export type BeaconFormValues = Omit<NewPrayer, 'latitude' | 'longitude'> & {
   /** Weekdays to repeat on (0 = Sunday), or null for a one-off. Always null when editing. */
@@ -99,7 +100,10 @@ export function HostForm({
   const [wudu, setWudu] = useState(initial?.wudu_nearby ?? false);
   const [repeat, setRepeat] = useState(false);
   const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
-  const [repeatDays, setRepeatDays] = useState<number[]>(() => [new Date().getDay()]);
+  /** Null until they choose: the day of the first one. */
+  const [chosenDays, setRepeatDays] = useState<number[] | null>(null);
+  /** They've picked a time themselves, so changing the prayer leaves it alone. */
+  const [timeChosen, setTimeChosen] = useState(initial !== undefined);
   const [localError, setLocalError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Settings depend on where the pin is, so they're re-read from storage on every render
@@ -117,17 +121,30 @@ export function HostForm({
   };
 
   const preview = resolveIqamah(timing, new Date(now));
-  const friday = preview !== null && isFriday(preview);
-  const options = SALAH_NAMES.filter((name) => name !== 'Jumuah' || friday);
+  const repeatDays = chosenDays ?? [(preview ?? new Date(now)).getDay()];
+  const offerJumuah = (preview !== null && isFriday(preview)) || jumuahComing(coords, new Date(now), prayerSettings);
+  const options = SALAH_NAMES.filter((name) => name !== 'Jumuah' || offerJumuah);
   const suggested = preview ? suggestSalah(coords, preview, prayerSettings) : null;
   const salah = picked && options.includes(picked) ? picked : suggested;
-  const timesLine = salah && preview ? describeWindow(coords, salah, preview, prayerSettings) : null;
+  const timesLine = salah && preview ? describeWindow(coords, salah, preview, prayerSettings, new Date(now)) : null;
   const warning = salah && preview ? timingWarning(coords, salah, preview, prayerSettings) : null;
   // Jumu'ah can only ever repeat on Fridays.
   const effectiveDays = salah === 'Jumuah' ? [5] : repeatDays;
 
   const toggleDay = (day: number) =>
-    setRepeatDays((days) => (days.includes(day) ? days.filter((d) => d !== day) : [...days, day]));
+    setRepeatDays(repeatDays.includes(day) ? repeatDays.filter((d) => d !== day) : [...repeatDays, day]);
+
+  const chooseTime = (choice: IqamahChoice) => {
+    setTimeChosen(true);
+    setTiming(choice);
+  };
+  /** Picking a prayer that isn't in yet also suggests when to hold it. */
+  const pickPrayer = (name: SalahName) => {
+    setPicked(name);
+    if (timeChosen) return;
+    const next = nextTimeFor(coords, name, new Date(), prayerSettings);
+    setTiming(next ? { kind: 'manual', value: toTimeInput(next) } : { kind: 'offset', minutes: 10 });
+  };
 
   const [step, setStep] = useState<Step>(editing ? 'check' : 'when');
   /** Here from the preview to change one part, so go straight back to it afterwards. */
@@ -247,28 +264,28 @@ export function HostForm({
         <div className="space-y-5">
           {step === 'when' && (
             <>
-              <Field label="Prayer" hint={!picked && salah ? "suggested from today's prayer times" : undefined}>
+              <Field label="Prayer" hint={!picked && salah ? "suggested from prayer times" : undefined}>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-1.5">
                   {options.map((name) => (
-                    <Chip key={name} active={salah === name} onClick={() => setPicked(name)}>
+                    <Chip key={name} active={salah === name} onClick={() => pickPrayer(name)}>
                       {SALAH_LABELS[name]}
                     </Chip>
                   ))}
                 </div>
               </Field>
 
-              <Field label={startLabel(salah ?? 'Dhuhr')} hint={preview ? `at ${formatClock(preview)}` : undefined}>
+              <Field label={startLabel(salah ?? 'Dhuhr')} hint={preview ? `at ${formatWhen(preview, now)}` : undefined}>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-1.5">
                   {initial && (
-                    <Chip active={timing.kind === 'fixed'} onClick={() => setTiming({ kind: 'fixed', iso: initial.iqamah_time })}>
-                      Keep {formatClock(initial.iqamah_time)}
+                    <Chip active={timing.kind === 'fixed'} onClick={() => chooseTime({ kind: 'fixed', iso: initial.iqamah_time })}>
+                      Keep {formatWhen(initial.iqamah_time, now)}
                     </Chip>
                   )}
                   {IQAMAH_OFFSETS.map((minutes) => (
                     <Chip
                       key={minutes}
                       active={timing.kind === 'offset' && timing.minutes === minutes}
-                      onClick={() => setTiming({ kind: 'offset', minutes })}
+                      onClick={() => chooseTime({ kind: 'offset', minutes })}
                     >
                       {minutes} min
                     </Chip>
@@ -276,20 +293,33 @@ export function HostForm({
                   <Chip
                     active={timing.kind === 'manual'}
                     onClick={() =>
-                      timing.kind !== 'manual' && setTiming({ kind: 'manual', value: toTimeInput(addMinutes(new Date(), 30)) })
+                      timing.kind !== 'manual' && chooseTime({ kind: 'manual', value: toTimeInput(addMinutes(new Date(), 30)) })
                     }
                   >
                     Set a time
                   </Chip>
                 </div>
                 {timing.kind === 'manual' && (
-                  <input
-                    type="time"
-                    aria-label={`${startLabel(salah ?? 'Dhuhr')} time`}
-                    value={timing.value}
-                    onChange={(e) => setTiming({ kind: 'manual', value: e.target.value })}
-                    className={`${INPUT} mt-2`}
-                  />
+                  <>
+                    <input
+                      type="time"
+                      aria-label={`${startLabel(salah ?? 'Dhuhr')} time`}
+                      aria-describedby="time-day"
+                      value={timing.value}
+                      onChange={(e) => chooseTime({ kind: 'manual', value: e.target.value })}
+                      className={`${INPUT} mt-2`}
+                    />
+                    {/* A time that's already gone means tomorrow, which should never be a surprise. */}
+                    <p id="time-day" className="mt-2 text-sm">
+                      {preview ? (
+                        <>
+                          <strong className="font-semibold capitalize">{dayName(preview, now)}</strong>, in {formatWait(minutesUntil(preview.toISOString(), now))}
+                        </>
+                      ) : (
+                        'Any time in the next 24 hours.'
+                      )}
+                    </p>
+                  </>
                 )}
               </Field>
 
@@ -367,7 +397,7 @@ export function HostForm({
               <div className={`${CARD} divide-y divide-line px-4`}>
                 <Summary
                   label="When"
-                  value={salah && preview ? `${SALAH_LABELS[salah]}, ${formatClock(preview)} ${dayName(preview, new Date(now))}` : 'Not set'}
+                  value={salah && preview ? `${SALAH_LABELS[salah]}, ${formatClock(preview)} ${dayName(preview, now)}` : 'Not set'}
                   detail={preview ? (preview.getTime() > now ? `In ${formatWait(minutesUntil(preview.toISOString(), now))}` : 'Already started') : ''}
                   onChange={() => change('when')}
                 />
@@ -410,7 +440,7 @@ export function HostForm({
                           : 'Pick the days it repeats on.'}
                       </p>
                       <p className="mt-1 text-sm text-muted">
-                        It appears 2 hours before each time, and stops after 30 days with nobody joining or whenever you stop it.
+                        It appears a day before each time, and stops after 30 days with nobody joining or whenever you stop it.
                       </p>
                     </div>
                   )}
@@ -454,8 +484,6 @@ export function HostForm({
   );
 }
 
-const dayName = (date: Date, now: Date) => (date.toDateString() === now.toDateString() ? 'today' : 'tomorrow');
-
 function Summary({ label, value, detail, onChange }: { label: string; value: string; detail: string; onChange: () => void }) {
   return (
     <div className="flex items-center gap-3 py-3">
@@ -472,11 +500,12 @@ function Summary({ label, value, detail, onChange }: { label: string; value: str
 }
 
 function PinSummary({ source, gpsAccuracy, onAdjust }: { source: PinSource; gpsAccuracy: number | null; onAdjust: () => void }) {
-  const needsAdjusting = source === 'map';
+  const needsAdjusting = source === 'map' || source === 'place';
   const lowAccuracy = source === 'gps' && gpsAccuracy !== null && gpsAccuracy > LOW_ACCURACY_M;
   const label = {
     gps: "The pin is where you are now",
     manual: 'The pin is at the location you set',
+    place: 'The pin is at the place you searched for. Move it to the exact spot',
     map: "We don't know where you are, so the pin is in the middle of the map",
     adjusted: 'The pin is where you put it',
     existing: 'The pin is where it was',

@@ -6,7 +6,7 @@ import type { BeaconFormValues, PinSource } from './components/HostForm';
 import { HomeSheet, sheetHeightCss } from './components/HomeSheet';
 import { lazyPart } from './components/lazyPart';
 import { MapView } from './components/MapView';
-import { NearbyList, type ListStatus, type SalahFilter } from './components/NearbyList';
+import { NearbyList, type ListStatus, type When } from './components/NearbyList';
 import { Banner, BannerButton, Toast, type ToastMessage } from './components/Overlays';
 import { TopBar } from './components/TopBar';
 import { lastView, startArea, startView } from './early';
@@ -23,6 +23,9 @@ import { accountsAvailable } from './lib/account';
 import { nextArea } from './lib/area';
 import { beaconApi, isDemoMode } from './lib/beacons';
 import { FALLBACK_CENTER, SALAH_LABELS } from './lib/config';
+import { countFilters, matches, NO_FILTERS } from './lib/filters';
+import type { Place } from './lib/geocode';
+import { MAPTILER_KEY } from './lib/env';
 import { whenIdle } from './lib/idle';
 import {
   allowLocation,
@@ -42,17 +45,19 @@ import type { ReportReason } from './lib/reports';
 import { shareBeacon, syncBeaconUrl } from './lib/share';
 import { coveredMap, DETAILS_CARD_QUERY, PANEL_QUERY, sheetHeights, visibleCentreOffset, type SheetPosition } from './lib/sheet';
 import { hideShell } from './lib/shell';
-import { formatClock, getStatus, isFriday, statusMoments } from './lib/time';
+import { comesUpAt, dayName, formatWhen, getStatus, isLater, statusMoments } from './lib/time';
 import type { Beacon, Coords, Prayer, PrayerChanges } from './lib/types';
 import { beaconIdFromUrl } from './lib/url';
 
 // Everything the first screen doesn't show is downloaded when it's opened.
 const AccountSheet = lazyPart(() => import('./components/AccountSheet').then((m) => m.AccountSheet));
 const BeaconDetails = lazyPart(() => import('./components/BeaconDetails').then((m) => m.BeaconDetails));
+const FilterSheet = lazyPart(() => import('./components/FilterSheet').then((m) => m.FilterSheet));
 const HostForm = lazyPart(() => import('./components/HostForm').then((m) => m.HostForm));
 const InstallNudge = lazyPart(() => import('./components/InstallNudge').then((m) => m.InstallNudge));
 const MyJamaahsSheet = lazyPart(() => import('./components/MyJamaahsSheet').then((m) => m.MyJamaahsSheet));
 const HelpSheet = lazyPart(() => import('./components/HelpSheet').then((m) => m.HelpSheet));
+const SearchSheet = lazyPart(() => import('./components/SearchSheet').then((m) => m.SearchSheet));
 const Welcome = lazyPart(() => import('./components/Welcome').then((m) => m.Welcome));
 
 /** Fetches a part ahead of time. If that fails, opening it tries again and says so. */
@@ -129,7 +134,7 @@ export default function App() {
 
   const geo = useGeolocation(locationAllowed);
   const auth = useAuth();
-  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | null>(null);
+  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | 'filters' | 'search' | null>(null);
   const theme = useTheme();
   const online = useOnline();
   const panelLayout = useMedia(PANEL_QUERY);
@@ -182,17 +187,20 @@ export default function App() {
       notify(
         'success',
         before.iqamah_time !== after.iqamah_time
-          ? `${label} now starts at ${formatClock(after.iqamah_time)}.`
+          ? `${label} now starts at ${formatWhen(after.iqamah_time)}.`
           : `${label} has moved. Check the map.`,
       );
     },
   });
-  // Moves on when a beacon starts or ends; the pins, list and details run their own countdowns.
-  const now = useNowAt(beacons.flatMap(statusMoments), beacons);
+  // Moves on when a beacon comes up, starts or ends; the pins, list and details run their own countdowns.
+  const now = useNowAt(beacons.flatMap((b) => [comesUpAt(b), ...statusMoments(b)]), beacons);
 
   const [map, setMap] = useState<L.Map | null>(null);
   const [mode, setMode] = useState<Mode>('browse');
-  const [filter, setFilter] = useState<SalahFilter>('All');
+  const [when, setWhen] = useState<When>('soon');
+  const [filters, setFilters] = useState(NO_FILTERS);
+  /** Somewhere they searched for, to look around instead of where they are. */
+  const [place, setPlace] = useState<Place | null>(null);
   const [manualLocation, setManualLocation] = useState<Coords | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   /** What the host's pin says while they check the preview. */
@@ -213,16 +221,19 @@ export default function App() {
   const locationOff = geo.status === 'denied' || geo.status === 'unavailable';
 
   const live = useMemo(() => beacons.filter((b) => getStatus(b, now) !== 'ended'), [beacons, now]);
-  const visible = useMemo(() => (filter === 'All' ? live : live.filter((b) => b.salah_name === filter)), [live, filter]);
-  // Looked up in `live` (not `visible`) so changing the filter doesn't close an open drawer.
+  const matching = useMemo(() => live.filter((b) => matches(b, filters)), [live, filters]);
+  const later = useMemo(() => matching.filter((b) => isLater(b, now)), [matching, now]);
+  const visible = useMemo(() => (when === 'later' ? later : matching.filter((b) => !isLater(b, now))), [when, later, matching, now]);
+  // Looked up in `live` (not `visible`) so changing the filters doesn't close an open drawer.
   const selected = live.find((b) => b.id === selectedId) ?? null;
   const selectedCoords = selected && qiblaFor === selected.id ? selected : null;
   const qiblaFrom = useMemo<Coords | null>(
     () => (selectedCoords ? [selectedCoords.latitude, selectedCoords.longitude] : null),
     [selectedCoords],
   );
-  const { from: origin, elsewhere } = useMemo(() => nearbyOrigin(userLocation, centre), [userLocation, centre]);
-  const near = useMemo(() => nearby(visible, origin), [visible, origin]);
+  const { from: origin, elsewhere } = useMemo(() => nearbyOrigin(place?.coords ?? userLocation, centre), [place, userLocation, centre]);
+  const near = useMemo(() => nearby(visible, origin, filters.radiusKm), [visible, origin, filters.radiusKm]);
+  const laterCount = useMemo(() => nearby(later, origin, filters.radiusKm).beacons.length, [later, origin, filters.radiusKm]);
   const heights = useMemo(() => sheetHeights(viewport.height, viewport.rem, selected !== null && !panelLayout), [viewport, selected, panelLayout]);
 
   /** From the middle of the map to the middle of the part that isn't behind anything, in pixels. */
@@ -318,6 +329,8 @@ export default function App() {
   const focusBeacon = useCallback(
     (beacon: Beacon) => {
       setPanel(null);
+      // So it's still there, on the map and in the list, once its details are closed.
+      setWhen(isLater(beacon, Date.now()) ? 'later' : 'soon');
       setSelectedId((current) => {
         if (current === null) positionBefore.current = positionRef.current;
         return beacon.id;
@@ -395,7 +408,23 @@ export default function App() {
     }
   });
 
+  const pickPlace = (picked: Place) => {
+    setPanel(null);
+    setSelectedId(null);
+    setPlace(picked);
+    // It may still be about to jump to the first GPS fix.
+    centredOnUser.current = true;
+    setPosition('half');
+    // Once the search has gone, so the place ends up in the middle of what can be seen.
+    afterPaint(() => map?.setView(centreBeside(map, picked.coords, picked.zoom), picked.zoom));
+  };
+  const clearPlace = () => {
+    setPlace(null);
+    if (map && userLocation) map.setView(centreBeside(map, userLocation, 16), 16);
+  };
+
   const handleLocate = () => {
+    setPlace(null);
     if (!locationAllowed && !manualLocation) {
       shareLocation();
     } else if (userLocation) {
@@ -429,8 +458,9 @@ export default function App() {
     // A form that was put aside keeps its pin, unless that was only ever where they were standing.
     if (!draft || editingId || (userLocation && draft.source !== 'adjusted')) {
       const centre = map?.getCenter();
-      const coords: Coords = userLocation ?? (centre ? [centre.lat, centre.lng] : FALLBACK_CENTER);
-      setDraft({ coords, source: geo.coords ? 'gps' : manualLocation ? 'manual' : 'map' });
+      // Someone who's searched for a place is most likely hosting there.
+      const coords: Coords = place?.coords ?? userLocation ?? (centre ? [centre.lat, centre.lng] : FALLBACK_CENTER);
+      setDraft({ coords, source: place ? 'place' : geo.coords ? 'gps' : manualLocation ? 'manual' : 'map' });
       if (map) {
         const zoom = Math.max(map.getZoom(), 16);
         void preload(HostForm).then(() => afterPaint(() => map.setView(centreBeside(map, coords, zoom), zoom)));
@@ -485,7 +515,7 @@ export default function App() {
     setMode('browse');
     setPublishing(true);
     setSubmitError(null);
-    setFilter('All');
+    setFilters(NO_FILTERS);
     map?.flyTo(draft.coords, FOCUS_ZOOM, { duration: 0.8 });
 
     try {
@@ -563,11 +593,17 @@ export default function App() {
       beacon.id,
       'delay',
       async () => void (await updateBeacon(beacon.id, { iqamah_time: next.toISOString() })),
-      `Moved to ${formatClock(next)}. Everyone sees the new time.`,
+      `Moved to ${formatWhen(next)}. Everyone sees the new time.`,
     );
   };
-  const handleStopRegular = (beaconId: string, regularId: string) =>
-    runAction(beaconId, 'stop', () => stopRegular(regularId), "Stopped repeating. Today's jama'ah is still on.");
+  const handleStopRegular = (beacon: Beacon) =>
+    runAction(
+      beacon.id,
+      'stop',
+      () => stopRegular(beacon.regular_id!),
+      // Later days that were already up go too.
+      dayName(beacon.iqamah_time) === 'today' ? "Stopped repeating. Today's jama'ah is still on." : 'Stopped. It won\'t come up again.',
+    );
   const handleReport = (id: string, reason: ReportReason) =>
     runAction(id, 'report', () => reportBeacon(id, reason), "Thanks for reporting. We've hidden it for you.");
 
@@ -585,7 +621,7 @@ export default function App() {
   const closePanel = useCallback(() => setPanel(null), []);
 
   // Panels replace whatever sheet is open (the host form keeps its state, just hidden).
-  const openPanel = (next: 'account' | 'help') => {
+  const openPanel = (next: 'account' | 'help' | 'search') => {
     setSelectedId(null);
     if (mode !== 'browse') setMode('browse');
     setPanel(next);
@@ -600,7 +636,7 @@ export default function App() {
     focusBeacon(beacon);
   };
 
-  const showLocationBanner = mode === 'browse' && !selected && !welcomeOpen && (locationOff || !locationAllowed) && !manualLocation && !locationBannerDismissed;
+  const showLocationBanner = mode === 'browse' && !selected && !welcomeOpen && (locationOff || !locationAllowed) && !manualLocation && !place && !locationBannerDismissed;
   const status = ((): ListStatus | null => {
     if (!online) return 'offline';
     if (loadState === 'error') return 'error';
@@ -632,7 +668,7 @@ export default function App() {
       onCancel={handleCancel}
       onDelay={handleDelay}
       onEdit={openEdit}
-      onStopRegular={(regularId) => handleStopRegular(selected.id, regularId)}
+      onStopRegular={handleStopRegular}
       onShare={handleShare}
       onReport={handleReport}
       onClose={closeDetails}
@@ -640,7 +676,11 @@ export default function App() {
   );
 
   // While a jama'ah is being edited, its draft pin stands in for it.
-  const onMap = useMemo(() => (editingId && mode !== 'browse' ? visible.filter((b) => b.id !== editingId) : visible), [visible, editingId, mode]);
+  const onMap = useMemo(() => {
+    // The one that's open stays on the map whatever's being filtered.
+    const shown = selected && !visible.includes(selected) ? [...visible, selected] : visible;
+    return editingId && mode !== 'browse' ? shown.filter((b) => b.id !== editingId) : shown;
+  }, [visible, selected, editingId, mode]);
   const accountOpened = useEver(panel === 'account');
   const mineOpened = useEver(panel === 'mine');
 
@@ -673,6 +713,7 @@ export default function App() {
         theme={theme.pref}
         onToggleTheme={theme.toggle}
         onHelp={openHelp}
+        onSearch={MAPTILER_KEY ? () => openPanel('search') : undefined}
         account={accountsAvailable ? { signedIn: auth.userId !== null, onOpen: openAccount } : undefined}
       />
 
@@ -722,13 +763,18 @@ export default function App() {
             beacons={near.beacons}
             radiusKm={near.radiusKm}
             elsewhere={elsewhere}
+            place={place && !elsewhere ? place.name : null}
+            onClearPlace={clearPlace}
+            when={when}
+            onWhenChange={setWhen}
+            laterCount={laterCount}
             status={status}
             updatedAt={updatedAt}
             onRetry={refresh}
-            filter={filter}
-            onFilterChange={setFilter}
-            showJumuah={isFriday(new Date(now)) || live.some((b) => b.salah_name === 'Jumuah')}
-            userLocation={userLocation}
+            filterCount={countFilters(filters)}
+            onOpenFilters={() => setPanel('filters')}
+            onClearFilters={() => setFilters(NO_FILTERS)}
+            measureFrom={place?.coords ?? userLocation}
             selectedId={selectedId}
             roleFor={roleFor}
             onSelect={focusBeacon}
@@ -803,6 +849,8 @@ export default function App() {
         />
       )}
 
+      {panel === 'filters' && <FilterSheet filters={filters} onChange={setFilters} count={near.beacons.length} onClose={closePanel} />}
+      {panel === 'search' && <SearchSheet near={centre} offline={!online} onPick={pickPlace} onClose={closePanel} />}
       {panel === 'help' && <HelpSheet onClose={closePanel} />}
       {welcomeOpen && <Welcome onDone={finishWelcome} />}
 

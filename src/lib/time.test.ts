@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAgo, formatCountdown, formatDays, getStatus, resolveIqamah, toTimeInput } from './time';
+import { dayName, formatAgo, formatDays, formatWhen, getStatus, isLater } from './time';
 import type { SalahName } from './types';
 
 const NOW = Date.parse('2026-11-20T12:00:00Z');
@@ -27,16 +27,20 @@ describe('getStatus', () => {
   });
 });
 
-describe('formatCountdown', () => {
-  it('shows mm:ss under an hour and h:mm:ss over', () => {
-    expect(formatCountdown(65_000)).toBe('01:05');
-    expect(formatCountdown(3_725_000)).toBe('1:02:05');
-  });
+it('counts anything over 2 hours away as later', () => {
+  expect(isLater(startingIn(119), NOW)).toBe(false);
+  expect(isLater(startingIn(120), NOW)).toBe(false);
+  expect(isLater(startingIn(121), NOW)).toBe(true);
+});
 
-  it('rounds up part-seconds and ignores the sign', () => {
-    expect(formatCountdown(500)).toBe('00:01');
-    expect(formatCountdown(-65_000)).toBe('01:05');
-    expect(formatCountdown(0)).toBe('00:00');
+describe('tomorrow', () => {
+  // Local time, so these hold in any time zone.
+  const evening = new Date(2026, 10, 20, 21, 0);
+  it('is said out loud, and today is left out', () => {
+    expect(dayName(new Date(2026, 10, 20, 23, 59), evening)).toBe('today');
+    expect(dayName(new Date(2026, 10, 21, 0, 1), evening)).toBe('tomorrow');
+    expect(formatWhen(new Date(2026, 10, 20, 22, 0), evening)).not.toMatch(/tomorrow/);
+    expect(formatWhen(new Date(2026, 10, 21, 6, 10), evening)).toMatch(/ tomorrow$/);
   });
 });
 
@@ -53,35 +57,6 @@ describe('formatDays', () => {
   });
 });
 
-describe('resolveIqamah', () => {
-  // Local time, so these hold in any time zone.
-  const noon = new Date(2026, 10, 20, 12, 0, 30);
-
-  it('adds an offset to now', () => {
-    expect(resolveIqamah({ kind: 'offset', minutes: 15 }, noon)).toEqual(new Date(2026, 10, 20, 12, 15, 30));
-  });
-
-  it('reads a manual time as later today', () => {
-    expect(resolveIqamah({ kind: 'manual', value: '13:15' }, noon)).toEqual(new Date(2026, 10, 20, 13, 15));
-    // Within the last minute still counts as now, not tomorrow.
-    expect(resolveIqamah({ kind: 'manual', value: '12:00' }, noon)).toEqual(new Date(2026, 10, 20, 12, 0));
-  });
-
-  it('reads a manual time that has passed as tomorrow', () => {
-    expect(resolveIqamah({ kind: 'manual', value: '11:00' }, noon)).toEqual(new Date(2026, 10, 21, 11, 0));
-  });
-
-  it('rejects malformed times', () => {
-    expect(resolveIqamah({ kind: 'manual', value: 'noon' }, noon)).toBeNull();
-  });
-
-  it('keeps a fixed time as-is', () => {
-    expect(resolveIqamah({ kind: 'fixed', iso: '2026-11-20T13:15:00.000Z' }, noon)).toEqual(
-      new Date('2026-11-20T13:15:00.000Z'),
-    );
-  });
-});
-
 it('says how long ago something was', () => {
   const ago = (minutes: number) => formatAgo(minutes * MINUTE);
   expect([0, 0.9, 1, 59, 60, 23 * 60, 24 * 60, 49 * 60].map(ago)).toEqual([
@@ -94,8 +69,4 @@ it('says how long ago something was', () => {
     '1 day ago',
     '2 days ago',
   ]);
-});
-
-it('formats a time for a time input', () => {
-  expect(toTimeInput(new Date(2026, 0, 1, 7, 5))).toBe('07:05');
 });

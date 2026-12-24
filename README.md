@@ -15,6 +15,8 @@ Drop a time-limited beacon where you're about to pray, and Muslims nearby can se
 - **Qibla direction.** Every beacon shows the qibla from that spot, with a line on the map. On phones it becomes a live compass that tells you when you're facing the qibla.
 - **Quick, even on weak signal.** It opens straight away on repeat visits, and offline it shows the last known beacons with when they were updated.
 - **Map or list.** Browse nearby beacons on the map, or as a list sorted by soonest or nearest.
+- **Now or later.** See what's on in the next 2 hours, or switch to the rest of the next 24.
+- **Search and filters.** Look around another place, or filter by prayer, sisters' space, wudu, verified hosts and distance.
 - **Share links.** Send a beacon to friends on WhatsApp or anywhere else. The preview shows the prayer, place, time and how many are going, and the link opens straight to it.
 - **Hosts stay in control.** Edit details, push the time back if you're running late, add a photo of the entrance, or cancel.
 - **Community moderation.** Anyone can report a fake or inappropriate beacon. After a few reports it disappears for everyone.

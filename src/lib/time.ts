@@ -1,4 +1,4 @@
-import { HIDE_AFTER_MINUTES, JUMUAH_HIDE_AFTER_MINUTES } from './config';
+import { HIDE_AFTER_MINUTES, JUMUAH_HIDE_AFTER_MINUTES, SOON_MINUTES } from './config';
 import type { Prayer } from './types';
 
 export type BeaconStatus = 'upcoming' | 'in_progress' | 'ended';
@@ -20,6 +20,11 @@ export function getStatus(beacon: Timed, now: number): BeaconStatus {
   return now < starts ? 'upcoming' : now < ends ? 'in_progress' : 'ended';
 }
 
+/** When it moves from "Later" to the main list. */
+export const comesUpAt = (beacon: Pick<Prayer, 'iqamah_time'>): number => Date.parse(beacon.iqamah_time) - SOON_MINUTES * MINUTE_MS;
+
+export const isLater = (beacon: Pick<Prayer, 'iqamah_time'>, now: number): boolean => now < comesUpAt(beacon);
+
 export function msUntil(iqamahTime: string, now: number): number {
   return Date.parse(iqamahTime) - now;
 }
@@ -39,46 +44,19 @@ export function formatAgo(ms: number): string {
   return `${days} ${days === 1 ? 'day' : 'days'} ago`;
 }
 
-/** "HH:mm" in local time, as <input type="time"> wants it. */
-export function toTimeInput(date: Date): string {
-  return [date.getHours(), date.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
-}
-
-/** mm:ss, or h:mm:ss past an hour. */
-export function formatCountdown(ms: number): string {
-  const total = Math.max(0, Math.ceil(Math.abs(ms) / 1000));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
-}
-
 export function formatClock(iso: string | Date): string {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-export type IqamahChoice =
-  | { kind: 'offset'; minutes: number }
-  | { kind: 'manual'; value: string }
-  /** Editing: keep the beacon's existing time. */
-  | { kind: 'fixed'; iso: string };
+const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
-/**
- * Resolves the host's choice to a timestamp. A manual "HH:mm" earlier than now
- * is read as tomorrow, which the caller's lookahead check then rejects.
- */
-export function resolveIqamah(choice: IqamahChoice, now = new Date()): Date | null {
-  if (choice.kind === 'offset') return addMinutes(now, choice.minutes);
-  if (choice.kind === 'fixed') return new Date(choice.iso);
+/** "today" or "tomorrow", for anything within the next 24 hours. */
+export const dayName = (at: string | Date, now: number | Date = Date.now()): 'today' | 'tomorrow' =>
+  isSameDay(new Date(at), new Date(now)) ? 'today' : 'tomorrow';
 
-  const match = /^(\d{1,2}):(\d{2})$/.exec(choice.value);
-  if (!match) return null;
-  const candidate = new Date(now);
-  candidate.setHours(Number(match[1]), Number(match[2]), 0, 0);
-  if (candidate < addMinutes(now, -1)) candidate.setDate(candidate.getDate() + 1);
-  return candidate;
-}
+/** "14:05", or "06:10 tomorrow". */
+export const formatWhen = (at: string | Date, now: number | Date = Date.now()): string =>
+  `${formatClock(at)}${dayName(at, now) === 'today' ? '' : ' tomorrow'}`;
 
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

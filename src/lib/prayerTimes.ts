@@ -1,7 +1,7 @@
 import { CalculationMethod, Coordinates, HighLatitudeRule, Madhab, PrayerTimes } from 'adhan';
-import { SALAH_LABELS } from './config';
 import { METHODS, type PrayerSettings } from './prayerSettings';
-import { formatClock, isFriday } from './time';
+import { LOOKAHEAD_MINUTES, SALAH_LABELS } from './config';
+import { addMinutes, dayName, formatClock, isFriday } from './time';
 import type { Coords, SalahName } from './types';
 
 // Methods and madhabs disagree by up to ~40 minutes, so these times only drive
@@ -69,9 +69,9 @@ function windowFor(t: DayTimes, salah: SalahName): [Date, Date | null] {
 }
 
 /** "Asr today: 14:11 – 16:41", for the line under the prayer picker. */
-export function describeWindow(coords: Coords, salah: SalahName, at: Date, settings: PrayerSettings): string {
+export function describeWindow(coords: Coords, salah: SalahName, at: Date, settings: PrayerSettings, now = new Date()): string {
   const [start, end] = windowFor(dayTimes(coords, at, settings), salah);
-  return `${SALAH_LABELS[salah]} today: ${formatClock(start)}${end ? ` – ${formatClock(end)}` : ' onwards'}`;
+  return `${SALAH_LABELS[salah]} ${dayName(at, now)}: ${formatClock(start)}${end ? ` – ${formatClock(end)}` : ' onwards'}`;
 }
 
 /** A gentle heads-up if the chosen time looks outside the prayer's window. */
@@ -95,6 +95,31 @@ export function timingWarning(coords: Coords, salah: SalahName, at: Date, settin
   }
   return null;
 }
+
+/** People need a little while after the time comes in. */
+const AFTER_START_MINUTES = 10;
+
+/**
+ * A sensible time to suggest for `salah`: shortly after its time next comes in, on the next
+ * 5 minutes. Null if its time is already in, or doesn't come round within the next 24 hours.
+ */
+export function nextTimeFor(coords: Coords, salah: SalahName, now: Date, settings: PrayerSettings): Date | null {
+  if (timingWarning(coords, salah, addMinutes(now, AFTER_START_MINUTES), settings) === null) return null;
+  for (const days of [0, 1]) {
+    const day = new Date(now);
+    day.setDate(day.getDate() + days);
+    if (salah === 'Jumuah' && !isFriday(day)) continue;
+    const [start] = windowFor(dayTimes(coords, day, settings), salah);
+    const step = 5 * 60_000;
+    const at = new Date(Math.ceil(addMinutes(start, AFTER_START_MINUTES).getTime() / step) * step);
+    if (at > now && at <= addMinutes(now, LOOKAHEAD_MINUTES)) return at;
+  }
+  return null;
+}
+
+/** Whether there's a Jumu'ah to host in the next 24 hours. */
+export const jumuahComing = (coords: Coords, now: Date, settings: PrayerSettings): boolean =>
+  timingWarning(coords, 'Jumuah', addMinutes(now, AFTER_START_MINUTES), settings) === null || nextTimeFor(coords, 'Jumuah', now, settings) !== null;
 
 /** Today's full timetable, so users can compare against their mosque's. */
 export function timetable(

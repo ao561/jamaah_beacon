@@ -2,7 +2,7 @@ import { ChevronRight, LoaderCircle, Repeat, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { getMyJamaahs, restartRegular, type MyJamaahs, type RegularSummary } from '../lib/account';
 import { SALAH_LABELS } from '../lib/config';
-import { formatClock, formatDays, getStatus } from '../lib/time';
+import { dayName, formatClock, formatDays, getStatus } from '../lib/time';
 import type { Prayer, SalahName } from '../lib/types';
 import { BottomSheet } from './BottomSheet';
 import { CARD, SheetHeader } from './ui';
@@ -57,7 +57,7 @@ export function MyJamaahsSheet({ open, onClose, onSelect, onStopRegular, notify 
           </div>
         ) : (
           <>
-            <Section title="Hosting now" empty="Nothing you're hosting is live right now.">
+            <Section title="Hosting" empty="You're not hosting anything in the next 24 hours.">
               {data.hosting.map((b) => (
                 <BeaconRow key={b.id} beacon={b} onClick={() => onSelect(b)} />
               ))}
@@ -138,7 +138,7 @@ function BeaconRow({ beacon, onClick }: { beacon: Prayer; onClick: () => void })
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-[0.9375rem] font-semibold break-words">{beacon.location_name}</span>
           <span className="mt-0.5 block text-[0.8125rem] text-muted">
-            {beacon.attendee_count} {ended ? 'went · Ended' : 'going'}
+            {beacon.attendee_count} {ended ? 'went · Ended' : dayName(beacon.iqamah_time) === 'tomorrow' ? 'going · Tomorrow' : 'going'}
           </span>
         </span>
         {!ended && <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />}

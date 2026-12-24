@@ -120,7 +120,11 @@
           you are. We don't keep a record of it.
         </li>
         <li>
-          <strong>Beacons you host</strong> are public: the prayer, time, location pin, location label and directions,
+          <strong>Searching for a place</strong> sends what you type, and roughly where the map is (to the nearest 10 km
+          or so), to MapTiler, which finds it. It doesn't come to us, and we don't keep it.
+        </li>
+        <li>
+          <strong>Beacons you host</strong> are public as soon as you publish them, which can be up to 24 hours before they start: the prayer, time, location pin, location label and directions,
           amenities, and any photo you add. Your device keeps a private key so it can edit or cancel the beacon. Photos
           are shrunk and their hidden metadata (including GPS position) is removed on your device before upload.
         </li>
@@ -192,6 +196,10 @@
           <strong>CARTO</strong>: serves the map images (drawn from OpenStreetMap data), so it sees your IP address and
           which area of the map you're viewing. It keeps request logs for 30 days in the United States, with your IP
           address shortened. If CARTO isn't working, <strong>MapTiler</strong> serves the images instead and sees the same.
+        </li>
+        <li>
+          <strong>MapTiler</strong>: finds the places you search for, so it sees what you type in the search box, your
+          IP address and roughly where the map is. It isn't used unless you search or CARTO isn't working.
         </li>
         <li>
           <strong>Sentry</strong>: receives a report if the app crashes: the error, your browser and device type, and

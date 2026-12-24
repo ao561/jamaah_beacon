@@ -3,11 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNow, useNowAt } from '../hooks/useNow';
 import { usePhoto } from '../hooks/usePhoto';
 import { SALAH_LABELS, startLabel } from '../lib/config';
+import { formatCountdown, upcomingDays } from '../lib/countdown';
 import { distanceMeters, formatDistance, formatWalk, isWalkable, walkingDirectionsUrl } from '../lib/geo';
 import type { Membership } from '../lib/memberships';
 import { REPORT_REASONS, type ReportReason } from '../lib/reports';
 import { formatWait, getStage, minutesUntil } from '../lib/stage';
-import { formatAgo, formatClock, formatCountdown, formatDays, getStatus, msUntil, statusMoments } from '../lib/time';
+import { dayName, formatAgo, formatClock, formatDays, getStatus, msUntil, statusMoments } from '../lib/time';
 import type { Beacon, Coords } from '../lib/types';
 import { QiblaCard } from './QiblaCard';
 
@@ -18,6 +19,7 @@ const CONFIRM_TIMEOUT_MS = 4000;
 export type BeaconAction = 'join' | 'leave' | 'cancel' | 'report' | 'delay' | 'stop';
 
 const DELAY_OPTIONS = [5, 10] as const;
+const UPCOMING_SHOWN = 3;
 
 interface Props {
   beacon: Beacon;
@@ -35,7 +37,7 @@ interface Props {
   onCancel: (id: string) => void;
   onDelay: (beacon: Beacon, minutes: number) => void;
   onEdit: (beacon: Beacon) => void;
-  onStopRegular: (regularId: string) => void;
+  onStopRegular: (beacon: Beacon) => void;
   onShare: (beacon: Beacon) => void;
   onReport: (id: string, reason: ReportReason) => void;
   onClose: () => void;
@@ -79,6 +81,8 @@ function Details({
   const pending = Boolean(beacon.pending);
   const repeating = beacon.repeat_days && beacon.repeat_days.length > 0 ? beacon.repeat_days : null;
 
+  const tomorrow = dayName(beacon.iqamah_time, now) === 'tomorrow';
+
   // Screen readers and keyboards continue from here.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus({ preventScroll: true }), []);
@@ -107,7 +111,10 @@ function Details({
             <span className="block font-medium text-muted">
               {SALAH_LABELS[beacon.salah_name]} {startLabel(beacon.salah_name).toLowerCase()}
             </span>
-            <span className="block text-5xl leading-none font-semibold">{formatClock(beacon.iqamah_time)}</span>
+            <span className="block text-5xl leading-none font-semibold">
+              {formatClock(beacon.iqamah_time)}
+              {tomorrow && <span className="ml-2 text-xl">tomorrow</span>}
+            </span>
           </h2>
           <Timing beacon={beacon} />
         </div>
@@ -147,6 +154,12 @@ function Details({
             </Fact>
           )}
         </ul>
+
+        {repeating && !ended && (
+          <p className="-mt-1.5 text-sm text-muted">
+            <span className="font-semibold text-ink">Next after this:</span> {upcomingDays(repeating, beacon.iqamah_time, UPCOMING_SHOWN).join(', ')}
+          </p>
+        )}
 
         {offline && (
           <p className="flex items-start gap-2.5 rounded-[1.125rem] bg-sand px-3.5 py-3 text-sm">
@@ -221,7 +234,7 @@ function Details({
               <Pencil className="size-4" aria-hidden /> Edit details
             </button>
             <ConfirmTextButton
-              label={repeating ? 'Cancel today only' : "Cancel this jama'ah"}
+              label={repeating ? `Cancel ${tomorrow ? 'tomorrow' : 'today'} only` : "Cancel this jama'ah"}
               confirmLabel="Tap again to cancel it for everyone"
               busy={busy === 'cancel'}
               disabled={offline}
@@ -235,7 +248,7 @@ function Details({
                 busy={busy === 'stop'}
                 disabled={offline}
                 danger
-                onConfirm={() => onStopRegular(beacon.regular_id!)}
+                onConfirm={() => onStopRegular(beacon)}
               />
             )}
           </div>

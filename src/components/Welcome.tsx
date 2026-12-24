@@ -30,7 +30,7 @@ export function Welcome({ onDone }: Props) {
             Pray in jama'ah, wherever you are
           </h2>
           <p className="mt-3 text-muted">
-            Find people praying together near you in the next 2 hours, or host your own in under a minute. No sign-up.
+            Find people praying together near you, now or in the next 24 hours, or host your own in under a minute. No sign-up.
           </p>
           <p className="mt-4 mb-4 rounded-[1.125rem] bg-sand px-4 py-3.5 text-[0.9375rem]">
             <strong className="font-semibold">Why location helps:</strong> it shows what's in walking distance. Your exact location stays on

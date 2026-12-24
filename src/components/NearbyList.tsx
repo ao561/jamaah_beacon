@@ -1,16 +1,17 @@
-import { BadgeCheck, RefreshCw, WifiOff } from 'lucide-react';
+import { BadgeCheck, RefreshCw, SlidersHorizontal, WifiOff, X } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNow } from '../hooks/useNow';
 import { SALAH_LABELS } from '../lib/config';
 import { distanceMeters, formatWalk } from '../lib/geo';
 import type { Membership } from '../lib/memberships';
-import { WIDEST_KM } from '../lib/nearby';
-import { formatWait, getStage, minutesUntil, type Stage } from '../lib/stage';
-import { formatAgo, formatClock, formatDays } from '../lib/time';
-import { SALAH_NAMES, type Beacon, type Coords, type SalahName } from '../lib/types';
+import { formatRoughWait, getStage, minutesUntil, type Stage } from '../lib/stage';
+import { dayName, formatAgo, formatClock, formatDays } from '../lib/time';
+import type { Beacon, Coords } from '../lib/types';
 import { Logo } from './Logo';
+import { Segments } from './Segments';
 
-export type SalahFilter = SalahName | 'All';
+/** What starts in the next 2 hours, or everything after that. */
+export type When = 'soon' | 'later';
 /** Something to say above (or instead of) the list. */
 export type ListStatus = 'loading' | 'empty' | 'truncated' | 'error' | 'offline';
 
@@ -22,74 +23,103 @@ const PAGE = 15;
 const WORTH_SORTING = 4;
 
 interface Props {
-  /** Those within `radiusKm`, after the filter. */
+  /** Those within `radiusKm`, for the chosen time and filters. */
   beacons: Beacon[];
   radiusKm: number;
-  /** The map is somewhere else than the person. */
+  /** The map is somewhere else than the person or the place they searched for. */
   elsewhere: boolean;
+  /** The place that was searched for, if the list is about it. */
+  place: string | null;
+  onClearPlace: () => void;
+  when: When;
+  onWhenChange: (when: When) => void;
+  /** How many there are under "Later". */
+  laterCount: number;
   status: ListStatus | null;
   /** When the beacons on show were last known to be right, or null if there are none. */
   updatedAt: number | null;
   onRetry: () => void;
-  filter: SalahFilter;
-  onFilterChange: (filter: SalahFilter) => void;
-  /** Jumu'ah only matters on Fridays or when there's one on. */
-  showJumuah: boolean;
-  userLocation: Coords | null;
+  /** How many filters are on. */
+  filterCount: number;
+  onOpenFilters: () => void;
+  onClearFilters: () => void;
+  /** Where distances are measured from, if that's known. */
+  measureFrom: Coords | null;
   selectedId: string | null;
   roleFor: (beacon: Beacon) => Membership | undefined;
   onSelect: (beacon: Beacon) => void;
 }
 
 export function NearbyList(props: Props) {
-  const { beacons, radiusKm, elsewhere, status, updatedAt, onRetry, filter, onFilterChange, showJumuah, userLocation, selectedId, roleFor, onSelect } = props;
+  const { beacons, radiusKm, elsewhere, place, onClearPlace, when, onWhenChange, laterCount, status, updatedAt, onRetry } = props;
+  const { filterCount, onOpenFilters, onClearFilters, measureFrom, selectedId, roleFor, onSelect } = props;
   const now = useNow(15_000);
   const [sort, setSort] = useState<Sort>('soonest');
   const [shown, setShown] = useState(PAGE);
-  const byDistance = sort === 'nearest' && userLocation !== null;
+  const byDistance = sort === 'nearest' && measureFrom !== null;
 
   const rows = useMemo(
     () =>
       beacons
         .map((beacon) => ({
           beacon,
-          metres: userLocation ? distanceMeters(userLocation, [beacon.latitude, beacon.longitude]) : null,
+          metres: measureFrom ? distanceMeters(measureFrom, [beacon.latitude, beacon.longitude]) : null,
           starts: Date.parse(beacon.iqamah_time),
         }))
         .sort((a, b) => (byDistance ? a.metres! - b.metres! : a.starts - b.starts)),
-    [beacons, userLocation, byDistance],
+    [beacons, measureFrom, byDistance],
   );
 
-  const name = filter === 'All' ? '' : `${SALAH_LABELS[filter]} `;
+  const where = place ? `near ${place}` : elsewhere ? 'in this area' : 'nearby';
   const title =
     status === 'loading'
       ? "Finding jama'ahs…"
-      : `${rows.length || 'No'} ${name}jama'ah${rows.length === 1 ? '' : 's'} ${elsewhere ? 'in this area' : 'nearby'}`;
+      : `${rows.length || 'No'} jama'ah${rows.length === 1 ? '' : 's'} ${where}`;
+  const shownRows = rows.slice(0, shown);
+  // Later ones can be tomorrow, which a time on its own doesn't say.
+  const groups =
+    when === 'soon' || byDistance
+      ? [{ day: null, rows: shownRows }]
+      : (['today', 'tomorrow'] as const)
+          .map((day) => ({ day, rows: shownRows.filter((row) => dayName(row.beacon.iqamah_time, now) === day) }))
+          .filter((group) => group.rows.length > 0);
 
   return (
     <>
       <div className="flex shrink-0 items-baseline justify-between gap-3 px-5 pb-3">
-        <h2 className="text-[1.375rem] leading-tight font-semibold" aria-live="polite">
+        <h2 className="line-clamp-2 min-w-0 text-[1.375rem] leading-tight font-semibold" aria-live="polite">
           {title}
         </h2>
-        <span className="shrink-0 text-sm text-muted">{status === 'offline' ? 'Offline' : `within ${radiusKm} km`}</span>
+        {place ? (
+          <button type="button" onClick={onClearPlace} className="-my-2.5 -mr-2 flex h-11 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-semibold text-link">
+            <X className="size-4" aria-hidden /> Clear place
+          </button>
+        ) : (
+          <span className="shrink-0 text-sm text-muted">{status === 'offline' ? 'Offline' : `within ${radiusKm} km`}</span>
+        )}
       </div>
 
-      {/* Runs past the edges when the names don't fit. */}
-      <div role="group" aria-label="Filter by prayer" className="flex shrink-0 touch-pan-x gap-1.5 overflow-x-auto px-5 pt-0.5 pb-3 [scrollbar-width:none]">
-        {(['All', ...SALAH_NAMES.filter((n) => n !== 'Jumuah' || showJumuah)] as const).map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={filter === option}
-            onClick={() => onFilterChange(option)}
-            className={`h-10 shrink-0 rounded-full border px-2.5 text-sm md:px-3 font-medium ${
-              filter === option ? 'border-ink bg-ink text-paper' : 'border-handle hover:bg-sand'
-            }`}
-          >
-            {option === 'All' ? option : SALAH_LABELS[option]}
-          </button>
-        ))}
+      {/* Runs past the edges when large text doesn't fit. */}
+      <div className="flex shrink-0 touch-pan-x items-center justify-between gap-2 overflow-x-auto px-5 pt-0.5 pb-3 [scrollbar-width:none]">
+        <Segments
+          label="When"
+          value={when}
+          onChange={onWhenChange}
+          options={[
+            { value: 'soon', label: 'Next 2 hours' },
+            { value: 'later', label: laterCount ? `Later (${laterCount})` : 'Later' },
+          ]}
+        />
+        <button
+          type="button"
+          onClick={onOpenFilters}
+          className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium ${
+            filterCount ? 'border-ink bg-ink text-paper' : 'border-handle hover:bg-sand'
+          }`}
+        >
+          <SlidersHorizontal className="size-4" aria-hidden />
+          Filters{filterCount > 0 && ` (${filterCount})`}
+        </button>
       </div>
 
       <div className="sheet-scroll min-h-0 flex-1 px-3.5 [--sheet-foot:6rem]">
@@ -98,10 +128,10 @@ export function NearbyList(props: Props) {
         )}
         {status === 'loading' && <Placeholders />}
         {rows.length === 0 && status !== 'loading' && status !== 'offline' && status !== 'error' && (
-          <Empty filtered={filter !== 'All'} name={name} onShowAll={() => onFilterChange('All')} />
+<Empty radiusKm={radiusKm} when={when} laterCount={laterCount} filtered={filterCount > 0} onClearFilters={onClearFilters} onLater={() => onWhenChange('later')} />
         )}
 
-        {userLocation && rows.length >= WORTH_SORTING && (
+        {measureFrom && rows.length >= WORTH_SORTING && (
           <div role="group" aria-label="Sort" className="-mt-1 mb-1 flex items-center justify-end text-sm">
             {(['soonest', 'nearest'] as const).map((option) => (
               <button
@@ -117,20 +147,29 @@ export function NearbyList(props: Props) {
           </div>
         )}
 
-        <ul className="space-y-2">
-          {rows.slice(0, shown).map(({ beacon, metres }) => (
-            <Row
-              key={beacon.id}
-              beacon={beacon}
-              stage={getStage(beacon, now)}
-              wait={beacon.pending ? 'Publishing…' : formatWait(minutesUntil(beacon.iqamah_time, now))}
-              walk={metres === null ? null : formatWalk(metres)}
-              role={roleFor(beacon)?.role}
-              selected={beacon.id === selectedId}
-              onSelect={onSelect}
-            />
-          ))}
-        </ul>
+        {groups.map((group) => (
+          <section key={group.day ?? 'all'} aria-labelledby={group.day ? `day-${group.day}` : undefined}>
+            {group.day && (
+              <h3 id={`day-${group.day}`} className="px-1.5 pt-1 pb-2 text-sm font-semibold text-muted capitalize">
+                {group.day}
+              </h3>
+            )}
+            <ul className="space-y-2 pb-2">
+              {group.rows.map(({ beacon, metres }) => (
+                <Row
+                  key={beacon.id}
+                  beacon={beacon}
+                  stage={getStage(beacon, now)}
+                  wait={beacon.pending ? 'Publishing…' : formatRoughWait(minutesUntil(beacon.iqamah_time, now))}
+                  walk={metres === null ? null : formatWalk(metres)}
+                  role={roleFor(beacon)?.role}
+                  selected={beacon.id === selectedId}
+                  onSelect={onSelect}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
         {rows.length > shown && <More key={shown} onMore={() => setShown((n) => n + PAGE * 2)} />}
       </div>
     </>
@@ -236,19 +275,34 @@ function Notice({ status, updatedAt, onRetry }: { status: 'offline' | 'error' | 
   );
 }
 
-function Empty({ filtered, name, onShowAll }: { filtered: boolean; name: string; onShowAll: () => void }) {
+interface EmptyProps {
+  radiusKm: number;
+  when: When;
+  laterCount: number;
+  filtered: boolean;
+  onClearFilters: () => void;
+  onLater: () => void;
+}
+
+function Empty({ radiusKm, when, laterCount, filtered, onClearFilters, onLater }: EmptyProps) {
+  const action = (label: string, onClick: () => void) => (
+    <button type="button" onClick={onClick} className="mt-2.5 h-11 rounded-full bg-sand px-5 text-sm font-semibold text-link">
+      {label}
+    </button>
+  );
+  const offerLater = when === 'soon' && laterCount > 0;
   return (
     <div className="flex flex-col items-center px-6 pt-3 text-center">
       <Logo className="size-12 opacity-90" />
       <p className="mt-3 font-semibold">
-        No {name}jama'ahs within {WIDEST_KM} km right now
+        {filtered ? 'Nothing matches your filters' : "No jama'ahs"} within {radiusKm}&nbsp;km {when === 'soon' ? 'in the next 2 hours' : 'later on'}
       </p>
-      {filtered ? (
-        <button type="button" onClick={onShowAll} className="mt-2 h-11 rounded-full bg-sand px-5 text-sm font-semibold text-link">
-          Show all prayers
-        </button>
-      ) : (
-        <p className="mt-1 text-sm text-muted">Host the first one and people nearby will see it here.</p>
+      {offerLater && action(`See ${laterCount} later`, onLater)}
+      {filtered && action('Clear filters', onClearFilters)}
+      {!offerLater && !filtered && (
+        <p className="mt-1 text-sm text-muted">
+          {when === 'soon' ? 'Host the first one and people nearby will see it here.' : 'You can host one up to 24 hours ahead.'}
+        </p>
       )}
     </div>
   );

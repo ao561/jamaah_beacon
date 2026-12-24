@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { suggestSalah, timingWarning } from './prayerTimes';
+import { describeWindow, jumuahComing, nextTimeFor, suggestSalah, timingWarning } from './prayerTimes';
 import { DEFAULT_PRAYER_SETTINGS, type PrayerSettings } from './prayerSettings';
 import type { Coords } from './types';
 
@@ -26,6 +26,36 @@ describe('suggestSalah', () => {
   it("suggests Jumu'ah at midday on a Friday", () => {
     expect(suggestSalah(LONDON, friday('12:30'), settings)).toBe('Jumuah');
   });
+});
+
+describe('nextTimeFor', () => {
+  const at = (salah: Parameters<typeof nextTimeFor>[1], now: Date) => nextTimeFor(LONDON, salah, now, settings)?.toISOString() ?? null;
+
+  it('is shortly after the time comes in, to the next 5 minutes', () => {
+    expect(at('Maghrib', thursday('12:30'))).toBe('2026-11-19T16:20:00.000Z');
+  });
+
+  it("is tomorrow's once today's has gone", () => {
+    expect(at('Fajr', thursday('21:00'))).toMatch(/^2026-11-20T06:00/);
+  });
+
+  it("is nothing while it's already in", () => {
+    expect(at('Asr', thursday('15:00'))).toBeNull();
+    expect(at('Isha', thursday('23:00'))).toBeNull();
+  });
+
+  it("offers Jumu'ah from the day before until its time ends", () => {
+    expect(at('Jumuah', thursday('15:00'))).toMatch(/^2026-11-20T12:05/);
+    expect(jumuahComing(LONDON, thursday('15:00'), settings)).toBe(true);
+    expect(jumuahComing(LONDON, thursday('09:00'), settings)).toBe(false); // over 24 hours away
+    expect(jumuahComing(LONDON, friday('12:30'), settings)).toBe(true);
+    expect(jumuahComing(LONDON, friday('18:00'), settings)).toBe(false);
+  });
+});
+
+it('says which day the prayer times are for', () => {
+  expect(describeWindow(LONDON, 'Fajr', friday('06:30'), settings, thursday('21:00'))).toMatch(/^Fajr tomorrow: /);
+  expect(describeWindow(LONDON, 'Asr', thursday('15:00'), settings, thursday('12:00'))).toMatch(/^Asr today: /);
 });
 
 describe('timingWarning', () => {

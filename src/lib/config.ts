@@ -5,7 +5,9 @@ export const FALLBACK_CENTER: Coords = [51.5074, -0.1278];
 
 /** Fetch window, relative to now. Must stay inside the RLS insert/select windows in the migration. */
 export const LOOKBACK_MINUTES = 45;
-export const LOOKAHEAD_MINUTES = 120;
+export const LOOKAHEAD_MINUTES = 24 * 60;
+/** The app opens on what starts within this long; the rest is under "Later". */
+export const SOON_MINUTES = 2 * 60;
 
 /** Markers disappear locally this long after the start time. Jumu'ah runs longer (khutbah + salah). */
 export const HIDE_AFTER_MINUTES = 10;

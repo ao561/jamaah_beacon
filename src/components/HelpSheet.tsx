@@ -6,7 +6,7 @@ import { CARD, SheetHeader } from './ui';
 const STEPS = [
   {
     title: 'Find one nearby',
-    body: "The map and list show jama'ahs in the next 2 hours. Swipe the list up to see more, or tap a pin.",
+    body: "You see what's on in the next 2 hours. Tap \"Later\" for the next 24, search for another place, or filter for what you need, like a sisters' space.",
   },
   {
     title: 'Count yourself in',
@@ -14,7 +14,7 @@ const STEPS = [
   },
   {
     title: 'Or host your own',
-    body: "Pick the prayer and time, mark the spot, and share the link with your group. It can repeat every week.",
+    body: "Pick the prayer and a time up to 24 hours ahead, mark the spot, and share the link with your group. It can repeat every week.",
   },
 ];
 

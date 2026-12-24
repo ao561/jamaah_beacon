@@ -30,7 +30,7 @@ Jama'ah Beacon is a single-page React app with no server of its own. Vite builds
 The anon role can only `select` from `prayers`. Every write goes through `security definer` functions: `create_prayer`, `create_regular_prayer`, `update_prayer`, `join_prayer`, `leave_prayer`, `cancel_prayer`, `stop_regular_prayer`, `report_prayer`, `set_prayer_photo` and the account functions. Other safeguards:
 
 - **Recent rows only.** Reads only return beacons from the last hour onwards, so old location history can't be scraped.
-- **Write rules.** A new beacon's start time must fall within the next ~2 hours, joins are refused 15 minutes after the start, and the count never drops below 1, since the host counts. Text lengths and lat/lng ranges are checked.
+- **Write rules.** A new beacon's start time must fall within the next 24 hours, joins are refused 15 minutes after the start, and the count never drops below 1, since the host counts. Text lengths and lat/lng ranges are checked.
 - **Hashed tokens.** Tokens are stored only as SHA-256 hashes, in `prayer_tokens`. RLS is on with no policies, so the API can't read it.
 - **Private schema.** Tables in the `private` schema (rate limits, owners, skips, stats) aren't exposed through the API at all.
 - **Per-IP rate limits** inside Postgres (`private.hit_rate_limit`). They cover creating, joining, reporting and event tracking. The IP comes from the headers that Supabase's edge sets. The limits are generous, because a whole office or campus network often shares one IP.
@@ -46,13 +46,15 @@ Only the display name is ever public. Emails stay in `auth.users`. `delete_my_ac
 
 ## Lifecycle
 
-**Visibility windows.** Clients fetch beacons whose start time is between 45 minutes ago and 2 hours ahead. A beacon shows as *Upcoming* before its start and *Praying now* afterwards. Its marker hides 10 minutes after the start, or 40 minutes for Jumu'ah, to cover the khutbah.
+**Visibility windows.** Clients fetch beacons whose start time is between 45 minutes ago and 24 hours ahead. The app opens on the next 2 hours, so what's on now and soon isn't crowded out; the rest is under *Later*, grouped into today and tomorrow. The switch changes the map as well as the list. A beacon shows as *Upcoming* before its start and *Praying now* afterwards. Its marker hides 10 minutes after the start, or 40 minutes for Jumu'ah, to cover the khutbah.
 
 **Area.** Only beacons around the part of the map being viewed are loaded: at least 50 km in every direction, snapped to a half-degree grid. Moving around a city doesn't refetch, and the server never learns more than a rough area. A beacon that's open or came from a shared link is loaded wherever it is. At most 500 are loaded, soonest first.
 
 **Live updates.** Clients subscribe to Supabase Realtime changes on `prayers`, filtered to the same area. Deletes can't be filtered, but they only carry an id. On every connect and reconnect the app refetches to catch anything it missed. As a backup it also refetches every 5 minutes, or every minute while live updates aren't arriving. A minute after the app goes into the background it disconnects, and it stops refetching until it's opened again.
 
-**Nearby.** The count, list and empty message cover 2 km around the person, widening to 5, 10 or 25 km until there are at least 3 beacons. If the map has been moved somewhere else, they cover that place instead.
+**Nearby.** The count, list and empty message cover 2 km around the person, widening to 5, 10 or 25 km until there are at least 3 beacons. If the map has been moved somewhere else, they cover that place instead. Choosing a distance in the filters fixes it. The other filters (prayer, sisters' space, wudu, verified hosts) also apply to the map. They all run on the device and are forgotten when the app closes.
+
+**Place search.** [`src/lib/geocode.ts`](../src/lib/geocode.ts) looks places up with MapTiler, straight from the device. Each search is two requests: one for towns and cities anywhere, and one for places, addresses and postcodes around the map, whose centre is only sent to the nearest 10 km or so. It waits for 3 letters and a pause in typing. The place then stands in for the person's location in "nearby", and is where a new beacon's pin starts.
 
 **Location.** Nobody is asked for their location until they tap "Use my location", on the welcome screen or later. Choosing "Look around first" is remembered on the device.
 
@@ -66,7 +68,7 @@ Only the display name is ever public. Emails stay in `auth.users`. `delete_my_ac
 
 Cancelling deletes the row immediately. Deleting a beacon cascades to its tokens, reports and photo.
 
-**Regular jama'ahs.** "Repeat every week" saves a template in `regular_prayers` (days, local time, time zone). Every 5 minutes a second `pg_cron` job (`materialize-regular-prayers`) creates an ordinary beacon for any template starting within the next 2 hours, at most one per template per local day. That means joining, sharing, reporting and realtime all work unchanged. "Cancel today only" records a skip. A template expires 30 days after its last +1, and is deactivated if one of its beacons is hidden by reports.
+**Regular jama'ahs.** "Repeat every week" saves a template in `regular_prayers` (days, local time, time zone). Every 5 minutes a second `pg_cron` job (`materialize-regular-prayers`) creates an ordinary beacon for any template starting within the next 24 hours, at most one per template per local day. That means joining, sharing, reporting and realtime all work unchanged. Cancelling one day records a skip. Tomorrow's beacon can already be up while today's is on, so stopping a series, three reports, or deleting the host's account also takes away the later days. A template expires 30 days after its last +1, and is deactivated if one of its beacons is hidden by reports.
 
 **Reports.** The reporter stops seeing the beacon immediately. Once 3 different devices report it, `hidden_at` is set and it disappears for everyone.
 
@@ -117,7 +119,7 @@ Limits as published in December 2026. Check usage monthly, and weekly once anyth
 | Service | Free limit | What uses it | At the limit |
 | --- | --- | --- | --- |
 | CARTO (main map) | 5 million requests a month for non-commercial use, 1 million for commercial | One per map image: about 12 for a first visit, and more as the map moves | They may slow or block requests, and MapTiler takes over. For non-commercial use, [ask them](mailto:support-basemaps@carto.com) for a higher limit first |
-| MapTiler (backup map) | 100,000 requests a month | Each map image counts as 4. Only used when CARTO fails | Maps stop until next month |
+| MapTiler (place search and backup map) | 100,000 requests a month | A place search is 2 for each pause in typing, so about 4 to 8. Each backup map image counts as 4 | Search and backup maps stop until next month. The main map isn't affected |
 | Supabase live updates | 200 people connected at once, 2 million messages a month | One connection per open app; one message per change per person in that area | New connections are refused; the app falls back to refetching every minute |
 | Supabase data | 5 GB sent a month, 500 MB stored | Loading beacons and photos | See Supabase's billing page |
 | Supabase activity | Paused after a week without use | | The app can't load anything until it's resumed |

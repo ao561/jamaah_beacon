@@ -18,7 +18,7 @@ import {
 } from '../lib/memberships';
 import { getMyMemberships } from '../lib/account';
 import { addReported, getDeviceId, getReported, type ReportReason } from '../lib/reports';
-import { getStatus } from '../lib/time';
+import { dayName, getStatus } from '../lib/time';
 import type { Beacon, NewPrayer, Prayer, PrayerChanges } from '../lib/types';
 
 /** Whether what's shown is up to date: still being fetched, fresh, or the last attempt failed. */
@@ -387,7 +387,12 @@ export function useBeacons({ area, keepId = null, userId = null, onRemoteRemoval
     if (!token && !userIdRef.current) throw new Error("Only the host can stop this regular jama'ah.");
     const stopped = await beaconApi.stopRegular(regularId, token);
     if (!stopped) throw new Error("Couldn't stop it. Please try again.");
-    setBeacons((prev) => prev.map((b) => (b.regular_id === regularId ? { ...b, repeat_days: null } : b)));
+    setBeacons((prev) =>
+      prev
+        // The server takes away later days that were already up.
+        .filter((b) => b.regular_id !== regularId || dayName(b.iqamah_time) === 'today')
+        .map((b) => (b.regular_id === regularId ? { ...b, repeat_days: null } : b)),
+    );
   }, []);
 
   /** Not optimistic: cancelling is destructive, so wait for the server. */
