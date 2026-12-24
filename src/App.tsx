@@ -2,7 +2,7 @@ import type L from 'leaflet';
 import { LoaderCircle, LocateFixed, LocateOff, Plus } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { BeaconAction } from './components/BeaconDetails';
-import type { BeaconFormValues, PinSource } from './components/CreateBeaconModal';
+import type { BeaconFormValues, PinSource } from './components/HostForm';
 import { HomeSheet, sheetHeightCss } from './components/HomeSheet';
 import { lazyPart } from './components/lazyPart';
 import { MapView } from './components/MapView';
@@ -24,7 +24,16 @@ import { nextArea } from './lib/area';
 import { beaconApi, isDemoMode } from './lib/beacons';
 import { FALLBACK_CENTER, SALAH_LABELS } from './lib/config';
 import { whenIdle } from './lib/idle';
-import { dismissInstallNudge, hasBeenWelcomed, installNudgeDismissed, installWorthOffering, markWelcomed } from './lib/install';
+import {
+  allowLocation,
+  askForLocationLater,
+  dismissInstallNudge,
+  hasBeenWelcomed,
+  installNudgeDismissed,
+  installWorthOffering,
+  locationLater,
+  markWelcomed,
+} from './lib/install';
 import { getRegularHosts, membershipFor } from './lib/memberships';
 import { saveLastView } from './lib/lastSeen';
 import { nearby, nearbyOrigin } from './lib/nearby';
@@ -40,10 +49,11 @@ import { beaconIdFromUrl } from './lib/url';
 // Everything the first screen doesn't show is downloaded when it's opened.
 const AccountSheet = lazyPart(() => import('./components/AccountSheet').then((m) => m.AccountSheet));
 const BeaconDetails = lazyPart(() => import('./components/BeaconDetails').then((m) => m.BeaconDetails));
-const CreateBeaconModal = lazyPart(() => import('./components/CreateBeaconModal').then((m) => m.CreateBeaconModal));
+const HostForm = lazyPart(() => import('./components/HostForm').then((m) => m.HostForm));
 const InstallNudge = lazyPart(() => import('./components/InstallNudge').then((m) => m.InstallNudge));
 const MyJamaahsSheet = lazyPart(() => import('./components/MyJamaahsSheet').then((m) => m.MyJamaahsSheet));
-const WelcomeSheet = lazyPart(() => import('./components/WelcomeSheet').then((m) => m.WelcomeSheet));
+const HelpSheet = lazyPart(() => import('./components/HelpSheet').then((m) => m.HelpSheet));
+const Welcome = lazyPart(() => import('./components/Welcome').then((m) => m.Welcome));
 
 /** Fetches a part ahead of time. If that fails, opening it tries again and says so. */
 const preload = (part: { preload: () => Promise<void> }) => part.preload().catch(() => {});
@@ -94,14 +104,19 @@ export default function App() {
   // First visit: a short welcome, with the location prompt held until it's done.
   // Visitors arriving on a shared link skip it and see it next time.
   const [welcomeOpen, setWelcomeOpen] = useState(() => !hasBeenWelcomed() && beaconIdFromUrl() === null);
-  const [locationAllowed, setLocationAllowed] = useState(!welcomeOpen);
+  const [locationAllowed, setLocationAllowed] = useState(() => !welcomeOpen && !locationLater());
   const [installNudgeOpen, setInstallNudgeOpen] = useState(false);
 
-  const finishWelcome = useCallback(() => {
+  const shareLocation = () => {
+    allowLocation();
+    setLocationAllowed(true);
+  };
+  const finishWelcome = useEvent((withLocation: boolean) => {
     markWelcomed();
     setWelcomeOpen(false);
-    setLocationAllowed(true);
-  }, []);
+    if (withLocation) shareLocation();
+    else askForLocationLater();
+  });
 
   /** After a first join or host: the moment people are most likely to want the app. */
   const maybeNudgeInstall = () => {
@@ -114,7 +129,7 @@ export default function App() {
 
   const geo = useGeolocation(locationAllowed);
   const auth = useAuth();
-  const [panel, setPanel] = useState<'account' | 'mine' | null>(null);
+  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | null>(null);
   const theme = useTheme();
   const online = useOnline();
   const panelLayout = useMedia(PANEL_QUERY);
@@ -180,6 +195,11 @@ export default function App() {
   const [filter, setFilter] = useState<SalahFilter>('All');
   const [manualLocation, setManualLocation] = useState<Coords | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  /** What the host's pin says while they check the preview. */
+  const [draftLabel, setDraftLabel] = useState<string | null>(null);
+  /** The form's code has arrived and it's on the page. */
+  const [formReady, setFormReady] = useState(false);
+  const markFormReady = useCallback(() => setFormReady(true), []);
   const [formKey, setFormKey] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -376,7 +396,9 @@ export default function App() {
   });
 
   const handleLocate = () => {
-    if (userLocation) {
+    if (!locationAllowed && !manualLocation) {
+      shareLocation();
+    } else if (userLocation) {
       map?.flyTo(centreBeside(map, userLocation, 16), 16, { duration: 0.6 });
     } else {
       setSelectedId(null);
@@ -410,7 +432,7 @@ export default function App() {
       setDraft({ coords, source: geo.coords ? 'gps' : manualLocation ? 'manual' : 'map' });
       if (map) {
         const zoom = Math.max(map.getZoom(), 16);
-        void preload(CreateBeaconModal).then(() => afterPaint(() => map.setView(centreBeside(map, coords, zoom), zoom)));
+        void preload(HostForm).then(() => afterPaint(() => map.setView(centreBeside(map, coords, zoom), zoom)));
       }
     }
     setMode('create');
@@ -424,6 +446,19 @@ export default function App() {
     setFormKey((k) => k + 1);
     setMode('create');
   };
+
+  // The form changes height as it's filled in, so keep the pin in the middle of what's left.
+  const recentreDraft = useEvent(() => {
+    if (map && draft) map.setView(centreBeside(map, draft.coords, map.getZoom(), PIN_BODY_NUDGE), map.getZoom());
+  });
+  const drafting = mode === 'create' && draft !== null;
+  useEffect(() => {
+    const form = drafting && document.getElementById('host-form')?.closest('[data-sheet]')?.firstElementChild;
+    if (!form) return;
+    const observer = new ResizeObserver(() => recentreDraft());
+    observer.observe(form);
+    return () => observer.disconnect();
+  }, [drafting, formKey, formReady, recentreDraft]);
 
   const cancelCreate = useCallback(() => {
     setMode('browse');
@@ -466,7 +501,7 @@ export default function App() {
     } catch (err) {
       console.error('Failed to create beacon', err);
       // Reopen the form with everything the host typed still in place.
-      setSubmitError(`Couldn't broadcast: ${errorMessage(err)}`);
+      setSubmitError(`Couldn't publish: ${errorMessage(err)}`);
       setMode('create');
     } finally {
       setPublishing(false);
@@ -548,12 +583,14 @@ export default function App() {
 
   const closePanel = useCallback(() => setPanel(null), []);
 
-  // Account panels replace whatever sheet is open (the host form keeps its state, just hidden).
-  const openAccount = () => {
+  // Panels replace whatever sheet is open (the host form keeps its state, just hidden).
+  const openPanel = (next: 'account' | 'help') => {
     setSelectedId(null);
     if (mode !== 'browse') setMode('browse');
-    setPanel('account');
+    setPanel(next);
   };
+  const openAccount = () => openPanel('account');
+  const openHelp = () => openPanel('help');
 
   const openFromMine = (beacon: Prayer) => {
     setPanel(null);
@@ -562,7 +599,7 @@ export default function App() {
     focusBeacon(beacon);
   };
 
-  const showLocationBanner = mode === 'browse' && !selected && locationOff && !manualLocation && !locationBannerDismissed;
+  const showLocationBanner = mode === 'browse' && !selected && !welcomeOpen && (locationOff || !locationAllowed) && !manualLocation && !locationBannerDismissed;
   const status = ((): ListStatus | null => {
     if (!online) return 'offline';
     if (loadState === 'error') return 'error';
@@ -601,6 +638,8 @@ export default function App() {
     />
   );
 
+  // While a jama'ah is being edited, its draft pin stands in for it.
+  const onMap = useMemo(() => (editingId && draft ? visible.filter((b) => b.id !== editingId) : visible), [visible, editingId, draft]);
   const accountOpened = useEver(panel === 'account');
   const mineOpened = useEver(panel === 'mine');
 
@@ -609,12 +648,13 @@ export default function App() {
       <main aria-label="Map" className="absolute inset-0 md:left-panel">
         <MapView
           start={startView}
-          beacons={visible}
+          beacons={onMap}
           selectedId={selectedId}
           confirmId={confirmId}
           userLocation={userLocation}
           userAccuracy={geo.coords ? geo.accuracy : null}
           draftLocation={mode === 'create' || mode === 'adjust-pin' ? (draft?.coords ?? null) : null}
+          draftLabel={draftLabel}
           qiblaFrom={qiblaFrom}
           onReady={handleReady}
           onSelect={focusBeacon}
@@ -623,7 +663,7 @@ export default function App() {
           onDraftMove={handleDraftMove}
           dark={theme.pref === 'dark'}
           bottomInset={bottomInset}
-          zoomButtons={panelLayout || !selected}
+          zoomButtons={panelLayout || (!selected && panel === null)}
         />
       </main>
 
@@ -631,18 +671,23 @@ export default function App() {
         demo={isDemoMode}
         theme={theme.pref}
         onToggleTheme={theme.toggle}
-        onHelp={() => setWelcomeOpen(true)}
+        onHelp={openHelp}
         account={accountsAvailable ? { signedIn: auth.userId !== null, onOpen: openAccount } : undefined}
       />
 
       {showLocationBanner && (
         <Banner
           onDismiss={() => setLocationBannerDismissed(true)}
-          action={<BannerButton onClick={() => setMode('set-location')}>Set location</BannerButton>}
+          action={
+            locationAllowed ? (
+              <BannerButton onClick={() => setMode('set-location')}>Set location</BannerButton>
+            ) : (
+              <BannerButton onClick={shareLocation}>Use my location</BannerButton>
+            )
+          }
         >
-          {lastView
-            ? 'Location is off. This is where you last looked.'
-            : 'Location is off. This is central London.'}
+          {locationAllowed && 'Location is off. '}
+          {lastView ? 'This is where you last looked.' : 'This is central London.'}
         </Banner>
       )}
       {mode === 'set-location' && (
@@ -656,7 +701,7 @@ export default function App() {
         </Banner>
       )}
 
-      {mode === 'browse' && (
+      {mode === 'browse' && (panelLayout || panel === null) && (
         <button
           type="button"
           onClick={handleLocate}
@@ -709,14 +754,14 @@ export default function App() {
             className="flex h-13.5 w-full items-center justify-center gap-2 rounded-[1.125rem] bg-brand text-[1.0625rem] font-semibold text-on-brand transition hover:bg-brand-strong active:scale-[0.98] disabled:opacity-70"
           >
             {publishing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Plus className="size-5" strokeWidth={2.6} aria-hidden />}
-            {publishing ? 'Broadcasting…' : "Host a Jama'ah"}
+            {publishing ? 'Publishing…' : "Host a Jama'ah"}
           </button>
         </div>
       )}
 
       {/* There's a draft from opening the form until it's published or cancelled, so what's typed survives being tucked away. */}
       {draft && (
-        <CreateBeaconModal
+        <HostForm
           key={formKey}
           open={mode === 'create'}
           offline={!online}
@@ -728,6 +773,8 @@ export default function App() {
           gpsAccuracy={geo.accuracy}
           error={submitError}
           onAdjustPin={startAdjustPin}
+          onPreview={setDraftLabel}
+          onReady={markFormReady}
           onCancel={cancelCreate}
           onSubmit={handleSubmit}
         />
@@ -754,7 +801,8 @@ export default function App() {
         />
       )}
 
-      {welcomeOpen && <WelcomeSheet open onDone={finishWelcome} />}
+      {panel === 'help' && <HelpSheet onClose={closePanel} />}
+      {welcomeOpen && <Welcome onDone={finishWelcome} />}
 
       <Toast toast={toast} onDismiss={dismissToast} />
     </div>

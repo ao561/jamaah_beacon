@@ -16,8 +16,8 @@ const PERMISSION_DENIED = 1;
 const JITTER_M = 5;
 
 /**
- * Watches the device position once `enabled` (held back during the welcome, so the
- * permission prompt doesn't land on top of it). Never throws; failures surface as
+ * Watches the device position once `enabled` (held back until the person has seen
+ * the welcome and agreed to share it). Never throws; failures surface as
  * `denied` / `unavailable`.
  */
 export function useGeolocation(enabled = true): GeoState {

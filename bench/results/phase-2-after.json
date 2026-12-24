@@ -1,0 +1,252 @@
+{
+ "load": {
+  "warmRequests": [
+   "/sw.js"
+  ],
+  "offlineRepeatVisit": true,
+  "cold": {
+   "fcp": {
+    "median": 600,
+    "min": 588,
+    "max": 612
+   },
+   "lcp": {
+    "median": 3632,
+    "min": 3628,
+    "max": 3648
+   },
+   "header": {
+    "median": 1174,
+    "min": 1170,
+    "max": 1179
+   },
+   "tile": {
+    "median": 3620,
+    "min": 3615,
+    "max": 3636
+   },
+   "pins": {
+    "median": 1272,
+    "min": 1264,
+    "max": 1292
+   },
+   "long": {
+    "median": 52,
+    "min": 50,
+    "max": 66
+   },
+   "longest": {
+    "median": 97,
+    "min": 95,
+    "max": 106
+   },
+   "appKB": {
+    "median": 148,
+    "min": 148,
+    "max": 148
+   },
+   "reqs": {
+    "median": 15,
+    "min": 15,
+    "max": 15
+   },
+   "mapImages": {
+    "median": 6,
+    "min": 6,
+    "max": 6
+   },
+   "totalKB": {
+    "median": 187,
+    "min": 187,
+    "max": 187
+   },
+   "errors": []
+  },
+  "warm": {
+   "fcp": {
+    "median": 140,
+    "min": 96,
+    "max": 152
+   },
+   "lcp": {
+    "median": 380,
+    "min": 364,
+    "max": 384
+   },
+   "header": {
+    "median": 308,
+    "min": 292,
+    "max": 311
+   },
+   "tile": {
+    "median": 365,
+    "min": 347,
+    "max": 365
+   },
+   "pins": {
+    "median": 308,
+    "min": 292,
+    "max": 311
+   },
+   "long": {
+    "median": 113,
+    "min": 102,
+    "max": 116
+   },
+   "longest": {
+    "median": 159,
+    "min": 151,
+    "max": 164
+   },
+   "appKB": {
+    "median": 7,
+    "min": 7,
+    "max": 7
+   },
+   "reqs": {
+    "median": 26,
+    "min": 26,
+    "max": 26
+   },
+   "mapImages": {
+    "median": 12,
+    "min": 12,
+    "max": 12
+   },
+   "totalKB": {
+    "median": 7,
+    "min": 7,
+    "max": 7
+   },
+   "errors": []
+  }
+ },
+ "smooth": {
+  "5 beacons": {
+   "pinsOnMap": 3,
+   "idle": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "pan": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "panMovedPx": [
+    "translate3d(0px, -187px, 0px)",
+    "translate3d(186px, -236px, 0px)"
+   ],
+   "openDetails": {
+    "fps": 59,
+    "p95ms": 17,
+    "worstMs": 33,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "detailsOpened": true,
+   "openList": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "scrollList": null,
+   "listRows": 5
+  },
+  "100 beacons": {
+   "pinsOnMap": 42,
+   "idle": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "pan": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "panMovedPx": [
+    "translate3d(0px, -186px, 0px)",
+    "translate3d(186px, -236px, 0px)"
+   ],
+   "openDetails": {
+    "fps": 58,
+    "p95ms": 17,
+    "worstMs": 50,
+    "slowFramePct": 2,
+    "longestTask": 0
+   },
+   "detailsOpened": true,
+   "openList": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "scrollList": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "listRows": 45
+  },
+  "300 beacons": {
+   "pinsOnMap": 60,
+   "idle": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "pan": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "panMovedPx": [
+    "translate3d(0px, -187px, 0px)",
+    "translate3d(184.999px, -237px, 0px)"
+   ],
+   "openDetails": {
+    "fps": 58,
+    "p95ms": 17,
+    "worstMs": 50,
+    "slowFramePct": 1,
+    "longestTask": 54
+   },
+   "detailsOpened": true,
+   "openList": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "scrollList": {
+    "fps": 60,
+    "p95ms": 17,
+    "worstMs": 17,
+    "slowFramePct": 0,
+    "longestTask": 0
+   },
+   "listRows": 45
+  }
+ }
+}

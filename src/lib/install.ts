@@ -67,6 +67,7 @@ export const installWorthOffering = () => !isStandalone() && (getPlatform() !== 
 
 const WELCOMED_KEY = 'welcomed';
 const NUDGE_KEY = 'install_nudge_dismissed';
+const LOCATION_LATER_KEY = 'location_later';
 
 const readFlag = (key: string) => {
   try {
@@ -87,3 +88,14 @@ export const hasBeenWelcomed = () => readFlag(WELCOMED_KEY);
 export const markWelcomed = () => setFlag(WELCOMED_KEY);
 export const installNudgeDismissed = () => readFlag(NUDGE_KEY);
 export const dismissInstallNudge = () => setFlag(NUDGE_KEY);
+
+/** They chose to look around first, so don't ask for their location until they say so. */
+export const locationLater = () => readFlag(LOCATION_LATER_KEY);
+export const askForLocationLater = () => setFlag(LOCATION_LATER_KEY);
+export const allowLocation = () => {
+  try {
+    localStorage.removeItem(LOCATION_LATER_KEY);
+  } catch {
+    // Asked again next visit; harmless.
+  }
+};

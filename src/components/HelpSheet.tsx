@@ -1,0 +1,57 @@
+import { installWorthOffering } from '../lib/install';
+import { BottomSheet } from './BottomSheet';
+import { InstallHelp } from './InstallHelp';
+import { CARD, SheetHeader } from './ui';
+
+const STEPS = [
+  {
+    title: 'Find one nearby',
+    body: "The map and list show jama'ahs in the next 2 hours. Swipe the list up to see more, or tap a pin.",
+  },
+  {
+    title: 'Count yourself in',
+    body: 'You get the time, the exact spot and walking directions. Tapping "Count me in" lets the host know to expect you.',
+  },
+  {
+    title: 'Or host your own',
+    body: "Pick the prayer and time, mark the spot, and share the link with your group. It can repeat every week.",
+  },
+];
+
+/** "How it works", from the menu. */
+export function HelpSheet({ onClose }: { onClose: () => void }) {
+  return (
+    <BottomSheet open onClose={onClose} labelledBy="help-title">
+      <div className="space-y-5">
+        <SheetHeader id="help-title" title="How it works" onClose={onClose} />
+        <ol className={`${CARD} divide-y divide-line px-4`}>
+          {STEPS.map(({ title, body }, i) => (
+            <li key={title} className="flex gap-3.5 py-3.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-soon font-semibold text-on-soon" aria-hidden>
+                {i + 1}
+              </span>
+              <div>
+                <h3 className="font-semibold">{title}</h3>
+                <p className="mt-0.5 text-sm text-muted">{body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        {installWorthOffering() && (
+          <section aria-labelledby="install-title">
+            <h3 id="install-title" className="mb-2 font-semibold">
+              Keep it on your home screen
+            </h3>
+            <InstallHelp onInstalled={onClose} />
+          </section>
+        )}
+        <p className="text-sm text-muted">
+          No sign-up needed. Your exact location stays on your phone unless you host.{' '}
+          <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-link underline underline-offset-4">
+            Privacy policy
+          </a>
+        </p>
+      </div>
+    </BottomSheet>
+  );
+}

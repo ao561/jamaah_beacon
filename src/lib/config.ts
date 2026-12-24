@@ -17,15 +17,6 @@ export const LIVE_REFRESH_INTERVAL_MS = 5 * 60_000;
 
 export const IQAMAH_OFFSETS = [5, 10, 15, 20] as const;
 
-export const SALAH_COLORS: Record<SalahName, string> = {
-  Fajr: '#6366f1',
-  Dhuhr: '#0284c7',
-  Jumuah: '#92400e',
-  Asr: '#059669',
-  Maghrib: '#e11d48',
-  Isha: '#334155',
-};
-
 export const SALAH_LABELS: Record<SalahName, string> = {
   Fajr: 'Fajr',
   Dhuhr: 'Dhuhr',

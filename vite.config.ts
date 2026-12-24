@@ -113,7 +113,7 @@ export default defineConfig(({ mode }) => ({
           if (/node_modules\/(react|react-dom|scheduler|leaflet|react-leaflet|@react-leaflet)\//.test(id)) return 'vendor';
           // Small things several sheets share: together, because each extra file has a cost.
           // (Nothing here may import data code, or `early` would have to wait for it.)
-          if (/src\/components\/BottomSheet\.|lucide-react\/.*\/(badge-check|map-pin|repeat|users)\./.test(id)) return 'shared';
+          if (/src\/components\/(BottomSheet|ui)\.|lucide-react\/.*\/(badge-check|map-pin|repeat|users)\./.test(id)) return 'shared';
           // Named so that the service worker can tell them apart.
           if (/node_modules\/@supabase\/auth-js\//.test(id)) return 'auth';
           return undefined;

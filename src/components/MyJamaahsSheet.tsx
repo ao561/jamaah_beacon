@@ -1,10 +1,11 @@
-import { LoaderCircle, Repeat, RotateCcw, X } from 'lucide-react';
+import { ChevronRight, LoaderCircle, Repeat, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { getMyJamaahs, restartRegular, type MyJamaahs, type RegularSummary } from '../lib/account';
-import { SALAH_COLORS, SALAH_LABELS, startLabel } from '../lib/config';
-import { formatClock, formatDays } from '../lib/time';
-import type { Prayer } from '../lib/types';
+import { SALAH_LABELS } from '../lib/config';
+import { formatClock, formatDays, getStatus } from '../lib/time';
+import type { Prayer, SalahName } from '../lib/types';
 import { BottomSheet } from './BottomSheet';
+import { CARD, SheetHeader } from './ui';
 
 interface Props {
   open: boolean;
@@ -47,24 +48,12 @@ export function MyJamaahsSheet({ open, onClose, onSelect, onStopRegular, notify 
 
   return (
     <BottomSheet open={open} onClose={onClose} labelledBy="mine-title">
-      <div className="space-y-5 pt-1">
-        <div className="flex items-center justify-between">
-          <h2 id="mine-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
-            My jama'ahs
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="-mr-1 grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-          >
-            <X className="size-5" />
-          </button>
-        </div>
+      <div className="space-y-6">
+        <SheetHeader id="mine-title" title="My jama'ahs" onClose={onClose} />
 
         {!data ? (
           <div className="grid h-32 place-items-center">
-            <LoaderCircle className="size-5 animate-spin text-slate-400" />
+            <LoaderCircle className="size-5 animate-spin text-muted" />
           </div>
         ) : (
           <>
@@ -76,26 +65,20 @@ export function MyJamaahsSheet({ open, onClose, onSelect, onStopRegular, notify 
 
             <Section title="Regular spots" empty={'No regular spots yet. Turn on "Repeat every week" when hosting.'}>
               {data.regulars.map((r) => (
-                <li key={r.id} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                  <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: SALAH_COLORS[r.salah_name] }} aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-slate-900 dark:text-slate-100">
-                      {SALAH_LABELS[r.salah_name]} · {r.time_of_day}
+                <li key={r.id} className={`${CARD} flex flex-wrap items-center gap-x-3.5 gap-y-1.5 px-3.5 py-3`}>
+                  <When time={r.time_of_day} salah={r.salah_name} />
+                  <span className="min-w-0 grow basis-24">
+                    <span className="line-clamp-2 text-[0.9375rem] font-semibold break-words">{r.location_name}</span>
+                    <span className="mt-0.5 block text-[0.8125rem] text-muted">
+                      {formatDays(r.days)}
+                      {!r.active && ' · Stopped'}
                     </span>
-                    <span className="block truncate text-sm text-slate-600 dark:text-slate-400">
-                      {formatDays(r.days)} · {r.location_name}
-                    </span>
-                    {!r.active && <span className="text-xs font-medium text-amber-700 dark:text-amber-400">Stopped</span>}
                   </span>
                   <button
                     type="button"
                     disabled={busyId === r.id}
                     onClick={() => void toggleRegular(r)}
-                    className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold disabled:opacity-50 ${
-                      r.active
-                        ? 'text-rose-700 ring-1 ring-rose-200 dark:text-rose-400 dark:ring-rose-900'
-                        : 'text-emerald-700 ring-1 ring-emerald-200 dark:text-emerald-400 dark:ring-emerald-800'
-                    }`}
+                    className={`ml-auto flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-sand px-3.5 text-sm font-semibold disabled:opacity-50 ${r.active ? 'text-danger' : 'text-link'}`}
                   >
                     {busyId === r.id ? (
                       <LoaderCircle className="size-3.5 animate-spin" />
@@ -125,35 +108,40 @@ export function MyJamaahsSheet({ open, onClose, onSelect, onStopRegular, notify 
 function Section({ title, empty, children }: { title: string; empty: string; children: ReactNode[] }) {
   return (
     <section>
-      <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">{title}</h3>
-      {children.length === 0 ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400">{empty}</p>
-      ) : (
-        <ul className="space-y-2">{children}</ul>
-      )}
+      <h3 className="mb-2 font-semibold">{title}</h3>
+      {children.length === 0 ? <p className="text-sm text-muted">{empty}</p> : <ul className="space-y-2">{children}</ul>}
     </section>
   );
 }
 
+/** The time and prayer at the start of a row, as in the nearby list. */
+function When({ time, salah }: { time: string; salah: SalahName }) {
+  return (
+    <span className="w-16.5 shrink-0">
+      <span className="block text-[1.3125rem] leading-tight font-semibold">{time}</span>
+      <span className="mt-0.5 block text-[0.8125rem] text-muted">{SALAH_LABELS[salah]}</span>
+    </span>
+  );
+}
+
 function BeaconRow({ beacon, onClick }: { beacon: Prayer; onClick: () => void }) {
-  const ended = new Date(beacon.iqamah_time).getTime() < Date.now() - 45 * 60_000;
+  const ended = getStatus(beacon, Date.now()) === 'ended';
   return (
     <li>
       <button
         type="button"
         onClick={onClick}
         disabled={ended}
-        className="flex w-full items-center gap-3 rounded-2xl bg-slate-50 p-3 text-left hover:bg-slate-100 disabled:opacity-60 dark:bg-slate-800/60 dark:hover:bg-slate-700"
+        className={`${CARD} flex w-full items-center gap-3.5 px-3.5 py-3 text-left enabled:hover:border-handle`}
       >
-        <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: SALAH_COLORS[beacon.salah_name] }} aria-hidden />
+        <When time={formatClock(beacon.iqamah_time)} salah={beacon.salah_name} />
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold text-slate-900 dark:text-slate-100">
-            {SALAH_LABELS[beacon.salah_name]} · {startLabel(beacon.salah_name)} {formatClock(beacon.iqamah_time)}
-          </span>
-          <span className="block truncate text-sm text-slate-600 dark:text-slate-400">
-            {beacon.location_name} · {beacon.attendee_count} attending
+          <span className="line-clamp-2 text-[0.9375rem] font-semibold break-words">{beacon.location_name}</span>
+          <span className="mt-0.5 block text-[0.8125rem] text-muted">
+            {beacon.attendee_count} {ended ? 'went · Ended' : 'going'}
           </span>
         </span>
+        {!ended && <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />}
       </button>
     </li>
   );

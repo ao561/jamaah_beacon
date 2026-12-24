@@ -18,8 +18,10 @@ Jama'ah Beacon is a single-page React app with no server of its own. Vite builds
 | Qibla bearing and live compass | [`src/lib/qibla.ts`](../src/lib/qibla.ts), [`src/hooks/useCompass.ts`](../src/hooks/useCompass.ts) |
 | Device id and locally hidden (reported) beacons | [`src/lib/reports.ts`](../src/lib/reports.ts) |
 | Status rules and countdown formatting | [`src/lib/time.ts`](../src/lib/time.ts) |
-| Tunable windows, colours, fallback centre | [`src/lib/config.ts`](../src/lib/config.ts) |
+| Tunable windows, fallback centre | [`src/lib/config.ts`](../src/lib/config.ts) |
 | Screen state (browse / create / adjust pin / set location), map centring | [`src/App.tsx`](../src/App.tsx) |
+| Hosting and editing, in three steps | [`src/components/HostForm.tsx`](../src/components/HostForm.tsx) |
+| Colours, lettering and shared pieces of the design | [`src/index.css`](../src/index.css), [`src/components/ui.tsx`](../src/components/ui.tsx) |
 | Crash reporting | [`src/lib/monitoring.ts`](../src/lib/monitoring.ts) |
 | Database schema, functions and scheduled jobs | [`supabase/migrations/`](../supabase/migrations/) |
 
@@ -51,6 +53,8 @@ Only the display name is ever public. Emails stay in `auth.users`. `delete_my_ac
 **Live updates.** Clients subscribe to Supabase Realtime changes on `prayers`, filtered to the same area. Deletes can't be filtered, but they only carry an id. On every connect and reconnect the app refetches to catch anything it missed. As a backup it also refetches every 5 minutes, or every minute while live updates aren't arriving. A minute after the app goes into the background it disconnects, and it stops refetching until it's opened again.
 
 **Nearby.** The count, list and empty message cover 2 km around the person, widening to 5, 10 or 25 km until there are at least 3 beacons. If the map has been moved somewhere else, they cover that place instead.
+
+**Location.** Nobody is asked for their location until they tap "Use my location", on the welcome screen or later. Choosing "Look around first" is remembered on the device.
 
 **Confirmation.** Joining and leaving only show as done once the server has answered. A new beacon's pin is faded until it's live. While the phone is offline, those buttons are disabled and say why.
 

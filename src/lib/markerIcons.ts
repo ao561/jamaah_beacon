@@ -50,11 +50,12 @@ export function groupIcon(count: number, live: boolean): DivIcon {
   );
 }
 
-export const draftIcon = divIcon({
-  className: 'beacon-icon',
-  iconSize: undefined,
-  html: '<div class="beacon-pin selected draft">Your spot</div>',
-});
+/** The host's pin: "Your spot" while they place it, then what others will see. */
+export const draftIcon = (label: string | null): DivIcon =>
+  cached(
+    `draft|${label}`,
+    () => `<div class="beacon-pin selected draft">${label === null ? 'Your spot' : `${label}<span class="beacon-count">1</span>`}</div>`,
+  );
 
 export const userIcon = divIcon({
   className: 'beacon-dot',

@@ -47,21 +47,21 @@ export function PhotoPicker({ value, onChange, existing, onError }: Props) {
       />
       {preview || hasExisting ? (
         <div className="flex items-center gap-3">
-          <div className="h-20 w-28 shrink-0 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800">
+          <div className="h-20 w-28 shrink-0 overflow-hidden rounded-[0.875rem] bg-sand">
             {preview && <img src={preview} alt="Photo of the spot" className="h-full w-full object-cover" />}
           </div>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col">
             <button
               type="button"
               onClick={() => input.current?.click()}
-              className="text-left text-sm font-semibold text-emerald-700 dark:text-emerald-400"
+              className="h-11 text-left text-sm font-semibold text-link"
             >
               Replace photo
             </button>
             <button
               type="button"
               onClick={() => onChange({ kind: 'remove' })}
-              className="flex items-center gap-1 text-left text-sm font-medium text-rose-700 dark:text-rose-400"
+              className="flex h-11 items-center gap-1.5 text-left text-sm font-semibold text-danger"
             >
               <Trash2 className="size-3.5" /> Remove
             </button>
@@ -72,7 +72,7 @@ export function PhotoPicker({ value, onChange, existing, onError }: Props) {
           type="button"
           onClick={() => input.current?.click()}
           disabled={processing}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
+          className="flex w-full items-center justify-center min-h-12 gap-2 rounded-[0.875rem] border border-dashed border-muted px-3 text-sm font-semibold text-link hover:bg-sand disabled:opacity-60"
         >
           {processing ? <LoaderCircle className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
           {processing ? 'Preparing photo…' : 'Add a photo of the spot'}

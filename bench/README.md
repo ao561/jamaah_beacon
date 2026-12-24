@@ -22,6 +22,19 @@ Results go to `bench/out/`. To measure another build: `node bench/measure.mjs lo
 | Moving the map, 100 pins | 57 fps | No slower | 60 fps | `pan.fps` |
 | Moving the map, 300 pins | 43 fps | At least 55 fps | 60 fps | `pan.fps` |
 
+## Phase 2 results (24 December 2026)
+
+The redesign has to stay within the Phase 1 targets.
+
+| Measure | Target | After Phase 1 | After Phase 2 |
+| --- | --- | --- | --- |
+| First visit: something on screen | 1.2 s | 0.6 s | 0.6 s |
+| First visit: jama'ahs on the map | 1.6 s | 1.2 s | 1.3 s |
+| Download, before map images | 150 KB | 125–149 KB | 148 KB |
+| Whole first visit, before map images | – | 168 KB | 187 KB |
+| Repeat visit: something on screen | 0.4 s | 0.1–0.15 s | 0.14 s |
+| Moving the map, 300 pins | At least 55 fps | 60 fps | 60 fps |
+
 Full results are in [`results/`](results/).
 
 ## Reading them

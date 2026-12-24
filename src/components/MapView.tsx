@@ -20,6 +20,8 @@ interface Props {
   userLocation: Coords | null;
   userAccuracy: number | null;
   draftLocation: Coords | null;
+  /** What the draft pin says, once there's something to say. */
+  draftLabel: string | null;
   /** Draw the qibla direction from this point. */
   qiblaFrom: Coords | null;
   onReady: (map: LeafletMap | null) => void;
@@ -193,6 +195,7 @@ export const MapView = memo(function MapView({
   userLocation,
   userAccuracy,
   draftLocation,
+  draftLabel,
   qiblaFrom,
   onReady,
   onSelect,
@@ -268,7 +271,7 @@ export const MapView = memo(function MapView({
       {draftLocation && (
         <Marker
           position={draftLocation}
-          icon={draftIcon}
+          icon={draftIcon(draftLabel)}
           draggable
           autoPan
           zIndexOffset={1000}

@@ -1,8 +1,9 @@
-import { BadgeCheck, CalendarClock, KeyRound, LoaderCircle, LogOut, Mail, ShieldCheck, X } from 'lucide-react';
+import { BadgeCheck, CalendarClock, KeyRound, LoaderCircle, LogOut, Mail, ShieldCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { AuthState } from '../hooks/useAuth';
 import { deleteAccount, emailSignInEnabled, sendSignInEmail, signInWithGoogle, signOut, verifyEmailCode } from '../lib/account';
 import { BottomSheet } from './BottomSheet';
+import { Callout, CARD, INPUT, PRIMARY, SECONDARY, SheetHeader } from './ui';
 
 interface Props {
   open: boolean;
@@ -17,26 +18,11 @@ const errorText = (err: unknown) =>
     ? err.message
     : 'Something went wrong. Please try again.';
 
-const inputClass =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-900';
-
 export function AccountSheet({ open, auth, onClose, onOpenMine, notify }: Props) {
   return (
     <BottomSheet open={open} onClose={onClose} labelledBy="account-title">
-      <div className="space-y-5 pt-1">
-        <div className="flex items-center justify-between">
-          <h2 id="account-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
-            {auth.userId ? 'Your account' : 'Sign in (optional)'}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="-mr-1 grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-          >
-            <X className="size-5" />
-          </button>
-        </div>
+      <div className="space-y-5">
+        <SheetHeader id="account-title" title={auth.userId ? 'Your account' : 'Sign in (optional)'} onClose={onClose} />
         {/* Remount on sign-in/out so form state doesn't leak between the two views. */}
         {auth.userId ? (
           <SignedIn key={auth.userId} auth={auth} onOpenMine={onOpenMine} onClose={onClose} notify={notify} />
@@ -90,15 +76,15 @@ function SignedOut({ notify }: { notify: Props['notify'] }) {
 
   return (
     <div className="space-y-4">
-      <ul className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
-        <Benefit icon={<CalendarClock className="size-4" />}>Manage what you host from any device</Benefit>
-        <Benefit icon={<BadgeCheck className="size-4" />}>A verified badge and your name on beacons you host</Benefit>
-        <Benefit icon={<ShieldCheck className="size-4" />}>Everything still works without an account</Benefit>
+      <ul className="space-y-2.5">
+        <Benefit icon={<CalendarClock className="size-5" />}>Manage what you host from any device</Benefit>
+        <Benefit icon={<BadgeCheck className="size-5" />}>A verified badge and your name on beacons you host</Benefit>
+        <Benefit icon={<ShieldCheck className="size-5" />}>Everything still works without an account</Benefit>
       </ul>
 
       {sentTo ? (
-        <form onSubmit={submitCode} className="space-y-3 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
-          <p className="text-sm text-slate-700 dark:text-slate-300">
+        <form onSubmit={submitCode} className={`${CARD} space-y-3 p-4`}>
+          <p>
             We've emailed <strong>{sentTo}</strong>. Tap the link in it to sign in. If the email shows a 6-digit code, you
             can type it here instead.
           </p>
@@ -111,28 +97,28 @@ function SignedOut({ notify }: { notify: Props['notify'] }) {
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
               placeholder="123456"
               aria-label="6-digit code"
-              className={`${inputClass} tracking-widest`}
+              className={`${INPUT} tracking-widest`}
             />
             <button
               type="submit"
               disabled={code.length !== 6 || busy !== null}
-              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 font-semibold text-white disabled:opacity-50"
+              className="flex shrink-0 items-center gap-1.5 rounded-[0.875rem] bg-brand px-4 font-semibold text-on-brand disabled:bg-sand disabled:text-muted"
             >
               {busy === 'code' ? <LoaderCircle className="size-4 animate-spin" /> : <KeyRound className="size-4" />} Verify
             </button>
           </div>
-          <button type="button" onClick={() => setSentTo(null)} className="text-sm font-medium text-slate-500 dark:text-slate-400">
+          <button type="button" onClick={() => setSentTo(null)} className="h-11 text-sm font-semibold text-link">
             Use a different email
           </button>
         </form>
       ) : (
         <>
-          <label className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+          <label className={`${CARD} flex items-start gap-3 p-4 text-[0.9375rem]`}>
             <input
               type="checkbox"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
-              className="mt-0.5 size-4 shrink-0 accent-emerald-700"
+              className="size-6 shrink-0 accent-brand"
             />
             <span>
               I agree that Jama'ah Beacon stores my account and the jama'ahs I host or join. This can show that I'm Muslim. See
@@ -150,19 +136,19 @@ function SignedOut({ notify }: { notify: Props['notify'] }) {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   aria-label="Email address"
-                  className={inputClass}
+                  className={INPUT}
                 />
                 <button
                   type="submit"
                   disabled={!consent || busy !== null}
-                  className="flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 font-semibold text-white disabled:opacity-50"
+                  className="flex shrink-0 items-center gap-1.5 rounded-[0.875rem] bg-brand px-4 font-semibold text-on-brand disabled:bg-sand disabled:text-muted"
                 >
                   {busy === 'email' ? <LoaderCircle className="size-4 animate-spin" /> : <Mail className="size-4" />} Send link
                 </button>
               </form>
 
-              <div className="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
-                <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" /> or <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+              <div className="flex items-center gap-3 text-sm text-muted">
+                <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
               </div>
             </>
           )}
@@ -171,18 +157,16 @@ function SignedOut({ notify }: { notify: Props['notify'] }) {
             type="button"
             disabled={!consent || busy !== null}
             onClick={() => void run('google', signInWithGoogle)}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white font-semibold text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800"
+            className={SECONDARY}
           >
             {busy === 'google' ? <LoaderCircle className="size-4 animate-spin" /> : <GoogleMark />} Continue with Google
           </button>
-          {!consent && <p className="text-center text-xs text-slate-500 dark:text-slate-400">Tick the box above to continue.</p>}
+          {!consent && <p className="text-center text-sm text-muted">Tick the box above to continue.</p>}
         </>
       )}
 
       {error && (
-        <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2.5 text-sm text-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
-          {error}
-        </p>
+        <Callout tone="error">{error}</Callout>
       )}
     </div>
   );
@@ -233,62 +217,60 @@ function SignedIn({ auth, onOpenMine, onClose, notify }: Omit<Props, 'open'>) {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-600 dark:text-slate-400">
-        Signed in as <strong className="text-slate-900 dark:text-slate-100">{auth.email}</strong>
+      <p className="-mt-3 break-words text-muted">
+        Signed in as <strong className="font-semibold text-ink">{auth.email}</strong>
       </p>
 
       <button
         type="button"
         onClick={onOpenMine}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 py-3 font-semibold text-white hover:bg-emerald-800"
+        className={PRIMARY}
       >
         <CalendarClock className="size-5" /> My jama'ahs
       </button>
 
-      <form onSubmit={save} className="space-y-3 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
+      <form onSubmit={save} className={`${CARD} space-y-3 p-4`}>
         <label className="block">
-          <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">Name on beacons you host</span>
+          <span className="font-semibold">Name on beacons you host</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={30}
             placeholder="First name or nickname"
             autoComplete="nickname"
-            className={`${inputClass} mt-1`}
+            className={`${INPUT} mt-2`}
           />
         </label>
-        <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+        <label className="flex min-h-11 items-center gap-3 text-[0.9375rem]">
           <input
             type="checkbox"
             checked={showName}
             onChange={(e) => setShowName(e.target.checked)}
-            className="size-4 accent-emerald-700"
+            className="size-6 shrink-0 accent-brand"
           />
           Show my name (otherwise beacons just say "Verified host")
         </label>
         <button
           type="submit"
           disabled={saving}
-          className="w-full rounded-xl bg-white py-2 text-sm font-semibold text-slate-800 ring-1 ring-slate-200 hover:bg-slate-100 disabled:opacity-60 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800"
+          className="h-11 w-full rounded-[0.875rem] bg-sand text-sm font-semibold text-link disabled:opacity-60"
         >
           {saving ? 'Saving…' : 'Save'}
         </button>
       </form>
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
         <button
           type="button"
           onClick={() => void signOut().catch((err) => notify('error', errorText(err)))}
-          className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300"
+          className="-ml-2 flex h-11 items-center gap-2 rounded-full px-2 text-sm font-semibold"
         >
           <LogOut className="size-4" /> Sign out
         </button>
         <button
           type="button"
           onClick={() => void remove()}
-          className={`rounded-lg px-2.5 py-1.5 text-sm font-semibold ${
-            confirmDelete ? 'bg-rose-600 text-white' : 'text-rose-700 dark:text-rose-400'
-          }`}
+          className={`h-11 rounded-full px-3.5 text-sm font-semibold ${confirmDelete ? 'bg-danger text-card' : '-mr-3.5 text-danger'}`}
         >
           {confirmDelete ? 'Tap again to delete everything' : 'Delete account'}
         </button>
@@ -299,8 +281,8 @@ function SignedIn({ auth, onOpenMine, onClose, notify }: Omit<Props, 'open'>) {
 
 function Benefit({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <li className="flex items-center gap-2">
-      <span className="text-emerald-700 dark:text-emerald-400">{icon}</span>
+    <li className="flex items-center gap-3">
+      <span className="text-link">{icon}</span>
       {children}
     </li>
   );
@@ -308,9 +290,9 @@ function Benefit({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 
 function PrivacyNotice() {
   return (
-    <details className="rounded-2xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-800/60 dark:text-slate-400">
-      <summary className="cursor-pointer font-semibold text-slate-700 dark:text-slate-300">Privacy notice</summary>
-      <div className="mt-2 space-y-2">
+    <details className={`${CARD} px-4 text-sm text-muted`}>
+      <summary className="flex min-h-12 cursor-pointer items-center font-semibold text-ink">Privacy notice</summary>
+      <div className="space-y-2 pb-4">
         <p>
           <strong>Without an account</strong> we store nothing about you. Beacons you host are public until they end, and
           your device keeps a private key so you can manage them.
@@ -328,7 +310,7 @@ function PrivacyNotice() {
         </p>
         <p>Data is stored with Supabase, our database provider. We don't use tracking cookies or sell data.</p>
         <p>
-          <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-emerald-700 underline dark:text-emerald-400">
+          <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-link underline underline-offset-4">
             Read the full privacy policy
           </a>
         </p>
