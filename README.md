@@ -7,7 +7,7 @@
 
 Muslims pray five times a day, ideally together, but away from a mosque it's hard to know who else nearby is about to pray. Drop a beacon where you're praying, and people around you can see it on the map, get directions and count themselves in. No account needed.
 
-### [Open the app → jammah-beacon.vercel.app](https://jammah-beacon.vercel.app)
+### [Open the app → jamaah-beacon.vercel.app](https://jamaah-beacon.vercel.app)
 
 ![The map of central London with five jama'ahs on it, beside a list of them sorted by time](docs/images/desktop.jpg)
 
@@ -42,7 +42,7 @@ Muslims pray five times a day, ideally together, but away from a mosque it's har
 
 **Notifications without a push service.** Database triggers queue messages, and a scheduled job calls an Edge Function that encrypts and signs them itself (Web Push, RFC 8291 and VAPID). A fault there can never stop someone joining or cancelling.
 
-**Private by default.** Which prayers someone attends can reveal their religion. Your location stays on your device, jama'ahs are deleted about a day after they start, and anything that shows a habit needs separate consent. See the [privacy policy](https://jammah-beacon.vercel.app/privacy).
+**Private by default.** Which prayers someone attends can reveal their religion. Your location stays on your device, jama'ahs are deleted about a day after they start, and anything that shows a habit needs separate consent. See the [privacy policy](https://jamaah-beacon.vercel.app/privacy).
 
 **Tested where it matters.** Unit tests, about 300 checks of the real migrations in an in-memory Postgres, and about 430 browser checks, including automated accessibility scans in light and dark. [How the tests work](tests/README.md).
 

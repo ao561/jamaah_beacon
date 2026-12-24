@@ -224,7 +224,7 @@ try {
     const l = await show(
       JSON.stringify({
         web_push: 8030,
-        notification: { title: 'Asr in 15 min', body: '16:15 at Library', tag: id(1), navigate: 'https://jammah-beacon.vercel.app/?b=' + id(1) },
+        notification: { title: 'Asr in 15 min', body: '16:15 at Library', tag: id(1), navigate: 'https://jamaah-beacon.vercel.app/?b=' + id(1) },
       }),
     );
     check('the real worker shows it', l.length === 1 && l[0][0] === 'Asr in 15 min' && l[0][3].endsWith(id(1)), l);
