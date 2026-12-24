@@ -13,6 +13,13 @@ export type IqamahChoice =
   /** Editing: keep the beacon's existing time. */
   | { kind: 'fixed'; iso: string };
 
+/** `time`'s hours and minutes on the day of `day`: what a new time means for that day of a regular jama'ah. */
+export function onDayOf(day: string, time: Date): Date {
+  const at = new Date(day);
+  at.setHours(time.getHours(), time.getMinutes(), 0, 0);
+  return at;
+}
+
 /**
  * Resolves the host's choice to a timestamp. A manual "HH:mm" earlier than now
  * is read as tomorrow, so it's always within the next 24 hours.

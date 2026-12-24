@@ -15,7 +15,7 @@ const STEPS = [
   },
   {
     title: 'Or host your own',
-    body: "Pick the prayer and a time up to 24 hours ahead, mark the spot, and share the link with your group. It can repeat every week.",
+    body: "Pick the prayer and a time up to 24 hours ahead, mark the spot, and share the link with your group. It can repeat every week. If you'll host there again, save the place and pick it next time.",
   },
 ];
 

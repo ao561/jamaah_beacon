@@ -25,6 +25,8 @@ export interface BeaconApi {
   // Host/attendee tokens are null when acting through a signed-in account instead of this device.
   /** Host-only; returns the updated beacon. */
   update(id: string, token: string | null, changes: PrayerChanges): Promise<Prayer>;
+  /** Host-only; the same for this day of a regular prayer and every one after. Returns this day's. */
+  updateRegular(id: string, token: string | null, changes: PrayerChanges): Promise<Prayer>;
   /** Host-only; stops future days of a regular prayer. */
   stopRegular(regularId: string, token: string | null): Promise<boolean>;
   /** Returns null if the beacon has ended. Token is null if this account had already joined. */
@@ -35,8 +37,8 @@ export interface BeaconApi {
   cancel(id: string, token: string | null): Promise<boolean>;
   /** Returns whether this report pushed the beacon over the hide threshold. */
   report(id: string, deviceId: string, reason: ReportReason): Promise<boolean>;
-  /** Host-only; a base64 JPEG/WebP, or null to remove it. */
-  setPhoto(id: string, token: string | null, imageBase64: string | null): Promise<void>;
+  /** Host-only; a base64 JPEG/WebP, or null to remove it. For later days of a regular prayer too, unless `thisDayOnly`. */
+  setPhoto(id: string, token: string | null, imageBase64: string | null, thisDayOnly: boolean): Promise<void>;
   /** A data: URL, or null if there's no (visible) photo. */
   getPhoto(id: string): Promise<string | null>;
   /** Anonymous usage counter. Never throws. */
@@ -65,6 +67,8 @@ const supabaseApi: BeaconApi = {
 
   update: (id, token, changes) => rpc<Prayer>('update_prayer', { prayer_id: id, token, changes }),
 
+  updateRegular: (id, token, changes) => rpc<Prayer>('update_regular_prayer', { prayer_id: id, token, changes }),
+
   stopRegular: async (regularId, token) =>
     (await rpc<boolean | null>('stop_regular_prayer', { regular_id: regularId, token })) === true,
 
@@ -80,8 +84,12 @@ const supabaseApi: BeaconApi = {
   report: async (id, deviceId, reason) =>
     (await rpc<boolean | null>('report_prayer', { prayer_id: id, device_id: deviceId, reason })) === true,
 
-  setPhoto: (id, token, imageBase64) =>
-    rpc<void>('set_prayer_photo', { prayer_id: id, token, image_base64: imageBase64 }, UPLOAD_TIMEOUT_MS),
+  setPhoto: (id, token, imageBase64, thisDayOnly) =>
+    rpc<void>(
+      'set_prayer_photo',
+      { prayer_id: id, token, image_base64: imageBase64, ...(thisDayOnly ? { every_day: false } : {}) },
+      UPLOAD_TIMEOUT_MS,
+    ),
 
   getPhoto: (id) => rpc<string | null>('get_prayer_photo', { prayer_id: id }),
 

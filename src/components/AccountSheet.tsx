@@ -294,12 +294,12 @@ function PrivacyNotice() {
       <summary className="flex min-h-12 cursor-pointer items-center font-semibold text-ink">Privacy notice</summary>
       <div className="space-y-2 pb-4">
         <p>
-          <strong>Without an account</strong> we store nothing about you. Beacons you host are public until they end, and
-          your device keeps a private key so you can manage them.
+          <strong>Without an account</strong> we store nothing about you, unless you turn on notifications. Beacons you host are
+          public until they end, and your device keeps a private key so you can manage them.
         </p>
         <p>
           <strong>With an account</strong> we store your email (to sign you in), the display name you choose, and which
-          beacons you host or join. Because these are prayer gatherings, this can reveal your religion, which is
+          beacons you host or join. Places you save are only stored if you choose to keep them with your account. Because these are prayer gatherings, this can reveal your religion, which is
           special-category data. We only process it with your explicit consent, given when you sign in.
         </p>
         <p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveIqamah, toTimeInput } from './iqamah';
+import { onDayOf, resolveIqamah, toTimeInput } from './iqamah';
 
 describe('resolveIqamah', () => {
   // Local time, so these hold in any time zone.
@@ -32,4 +32,17 @@ describe('resolveIqamah', () => {
 
 it('formats a time for a time input', () => {
   expect(toTimeInput(new Date(2026, 0, 1, 7, 5))).toBe('07:05');
+});
+
+describe('onDayOf', () => {
+  it('keeps to the day, whether or not the time has gone', () => {
+    const friday = new Date(2026, 11, 25, 13, 0).toISOString();
+    const saturday = new Date(2026, 11, 26, 12, 30);
+    expect(onDayOf(friday, saturday)).toEqual(new Date(2026, 11, 25, 12, 30));
+  });
+
+  it('means the same clock time after the clocks change', () => {
+    const summer = new Date(2027, 2, 28, 13, 0).toISOString();
+    expect(onDayOf(summer, new Date(2027, 2, 27, 13, 30))).toEqual(new Date(2027, 2, 28, 13, 30));
+  });
 });

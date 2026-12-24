@@ -2,8 +2,10 @@ import { Droplets, MapPin, Move, Repeat, Users, WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useEvent } from '../hooks/useEvent';
 import { useNow } from '../hooks/useNow';
+import { usePlaces } from '../hooks/usePlaces';
 import { IQAMAH_OFFSETS, LOOKAHEAD_MINUTES, SALAH_LABELS, startLabel } from '../lib/config';
-import { resolveIqamah, toTimeInput, type IqamahChoice } from '../lib/iqamah';
+import { onDayOf, resolveIqamah, toTimeInput, type IqamahChoice } from '../lib/iqamah';
+import { syncPlaces, type SavedPlace } from '../lib/places';
 import { getPrayerSettings, METHODS, resetPrayerSettings, savePrayerSettings, type PrayerSettings } from '../lib/prayerSettings';
 import { describeWindow, jumuahComing, nextTimeFor, suggestSalah, timingWarning } from '../lib/prayerTimes';
 import { formatWait, minutesUntil } from '../lib/stage';
@@ -14,11 +16,13 @@ import { PhotoPicker, type PhotoChange } from './PhotoPicker';
 import { PrayerSettingsPanel } from './PrayerSettingsPanel';
 import { Callout, CARD, INPUT, PRIMARY, Switch } from './ui';
 
-export type PinSource = 'gps' | 'manual' | 'place' | 'map' | 'adjusted' | 'existing';
+export type PinSource = 'gps' | 'manual' | 'place' | 'map' | 'adjusted' | 'saved' | 'existing';
 
 export type BeaconFormValues = Omit<NewPrayer, 'latitude' | 'longitude'> & {
   /** Weekdays to repeat on (0 = Sunday), or null for a one-off. Always null when editing. */
   repeatDays: number[] | null;
+  /** Editing a regular jama'ah: change this day and every one after, rather than only this day. */
+  everyDay: boolean;
   photo: PhotoChange;
 };
 
@@ -36,6 +40,8 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 const NAME_MAX = 80;
 const NOTES_MAX = 280;
 const LOW_ACCURACY_M = 50;
+/** Saved places shown before the rest are asked for, so the prayers stay in reach. */
+const PLACES_FIRST = 4;
 
 type Step = 'when' | 'where' | 'check';
 const STEPS: Step[] = ['when', 'where', 'check'];
@@ -56,6 +62,9 @@ interface Props {
   gpsAccuracy: number | null;
   error: string | null;
   onAdjustPin: () => void;
+  /** They picked a saved place, or null for somewhere else after all. */
+  onPlace: (coords: Coords | null) => void;
+  onManagePlaces: () => void;
   /** What the pin should say while the host is checking the preview, or null before that. */
   onPreview: (pinLabel: string | null) => void;
   /** Called once it's on the page. */
@@ -81,6 +90,8 @@ export function HostForm({
   gpsAccuracy,
   error,
   onAdjustPin,
+  onPlace,
+  onManagePlaces,
   onPreview,
   onReady,
   onCancel,
@@ -100,6 +111,13 @@ export function HostForm({
   const [wudu, setWudu] = useState(initial?.wudu_nearby ?? false);
   const [repeat, setRepeat] = useState(false);
   const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
+  const { places } = usePlaces();
+  const [placeId, setPlaceId] = useState<string | null>(null);
+  const place = places.find((p) => p.id === placeId);
+  const [allPlaces, setAllPlaces] = useState(false);
+  const placesShown = allPlaces ? places : places.filter((p, i) => i < PLACES_FIRST || p === place);
+  const repeatsOn = initial?.regular_id && initial.repeat_days?.length ? initial.repeat_days : null;
+  const [everyDay, setEveryDay] = useState(false);
   /** Null until they choose: the day of the first one. */
   const [chosenDays, setRepeatDays] = useState<number[] | null>(null);
   /** They've picked a time themselves, so changing the prayer leaves it alone. */
@@ -120,7 +138,25 @@ export function HostForm({
     setSettingsVersion((v) => v + 1);
   };
 
-  const preview = resolveIqamah(timing, new Date(now));
+  useEffect(() => void syncPlaces(), []);
+  const pickPlace = (next: SavedPlace | null) => {
+    setPlaceId(next?.id ?? null);
+    setLocationName(next?.name ?? '');
+    setNotes(next?.notes ?? '');
+    setSisters(next?.sisters ?? false);
+    setWudu(next?.wudu ?? false);
+    onPlace(next && [next.latitude, next.longitude]);
+  };
+
+  /** For every day from this one on, a time is a time of day: it stays on this day, even if that's already gone. */
+  const resolve = (at: Date) => {
+    const iqamah = resolveIqamah(timing, at);
+    return iqamah && initial && everyDay && timing.kind !== 'fixed' ? onDayOf(initial.iqamah_time, iqamah) : iqamah;
+  };
+  const preview = resolve(new Date(now));
+  /** Too late to change this day's time, so only the later ones will. */
+  const missedThisDay = everyDay && timing.kind !== 'fixed' && preview !== null && preview.getTime() < now;
+  const shown = missedThisDay ? new Date(initial!.iqamah_time) : preview;
   const repeatDays = chosenDays ?? [(preview ?? new Date(now)).getDay()];
   const offerJumuah = (preview !== null && isFriday(preview)) || jumuahComing(coords, new Date(now), prayerSettings);
   const options = SALAH_NAMES.filter((name) => name !== 'Jumuah' || offerJumuah);
@@ -171,19 +207,20 @@ export function HostForm({
   useEffect(onReady, [onReady]);
 
   const showPreview = useEvent(onPreview);
-  const pinLabel = open && step === 'check' && salah && preview ? `${SALAH_LABELS[salah]} ${formatClock(preview)}` : null;
+  const pinLabel = open && step === 'check' && salah && preview ? `${SALAH_LABELS[salah]} ${formatClock(shown!)}` : null;
   useEffect(() => showPreview(pinLabel), [pinLabel, showPreview]);
 
   /** What's wrong with one step's answers, if anything. */
   const problemWith = (which: Step, at: Date): string | null => {
     if (which === 'when') {
-      const iqamah = resolveIqamah(timing, at);
+      const iqamah = resolve(at);
       if (!salah) return 'Choose which prayer you are leading.';
       // A kept time may already have passed (the jama'ah is under way); the server allows that.
-      if (!iqamah || (timing.kind !== 'fixed' && iqamah > addMinutes(at, LOOKAHEAD_MINUTES))) {
+      if (!iqamah || (timing.kind !== 'fixed' && !everyDay && iqamah > addMinutes(at, LOOKAHEAD_MINUTES))) {
         return `Pick a ${startLabel(salah).toLowerCase()} time within the next ${LOOKAHEAD_MINUTES / 60} hours.`;
       }
       if (salah === 'Jumuah' && !isFriday(iqamah)) return "Jumu'ah is only on Fridays. Choose Dhuhr instead.";
+      if (salah === 'Jumuah' && everyDay && repeatsOn!.some((day) => day !== 5)) return "This repeats on other days too, so it can't be Jumu'ah every time.";
     }
     if (which === 'where' && !locationName.trim()) return 'Add a short name for the place so people can find you.';
     if (which === 'check' && repeat && !editing && effectiveDays.length === 0) return 'Pick at least one day to repeat on.';
@@ -199,7 +236,8 @@ export function HostForm({
         if (step === 'where') document.getElementById('location-name')?.focus();
         return setLocalError(problem);
       }
-      return go(changing ? 'check' : STEPS[STEPS.indexOf(step) + 1]);
+      // A saved place already says where.
+      return go(changing || (step === 'when' && place) ? 'check' : STEPS[STEPS.indexOf(step) + 1]);
     }
     for (const which of STEPS) {
       const problem = problemWith(which, submittedAt);
@@ -210,20 +248,21 @@ export function HostForm({
     setLocalError(null);
     onSubmit({
       salah_name: salah!,
-      iqamah_time: resolveIqamah(timing, submittedAt)!.toISOString(),
+      iqamah_time: resolve(submittedAt)!.toISOString(),
       location_name: locationName.trim(),
       location_notes: notes.trim() || null,
       sisters_friendly: sisters,
       wudu_nearby: wudu,
       repeatDays: repeat && !editing ? effectiveDays : null,
+      everyDay,
       photo,
     });
   };
 
   const number = STEPS.indexOf(step) + 1;
   const first = !changing && step === (editing ? 'check' : 'when');
-  const back = () => (first ? onCancel() : go(changing ? 'check' : STEPS[number - 2]));
-  const started = step !== 'when' || changing || picked !== null || timing.kind !== 'offset' || timing.minutes !== 10;
+  const back = () => (first ? onCancel() : go(changing ? 'check' : step === 'check' && place ? 'when' : STEPS[number - 2]));
+  const started = step !== 'when' || changing || place !== undefined || picked !== null || timing.kind !== 'offset' || timing.minutes !== 10;
   const shownError = localError ?? (step === 'check' ? error : null);
   const title = { when: 'When are you praying?', where: 'Where will you be?', check: editing ? "Edit your jama'ah" : 'Ready to share?' }[step];
 
@@ -264,6 +303,28 @@ export function HostForm({
         <div className="space-y-5">
           {step === 'when' && (
             <>
+              {!editing && places.length > 0 && (
+                <Field label="Saved places">
+                  <div className="flex flex-wrap gap-1.5">
+                    {placesShown.map((p) => (
+                      <Chip key={p.id} wide active={p.id === placeId} onClick={() => pickPlace(p)}>
+                        {p.name}
+                      </Chip>
+                    ))}
+                    <Chip wide active={!place} onClick={() => place && pickPlace(null)}>
+                      Somewhere else
+                    </Chip>
+                    {placesShown.length < places.length && (
+                      <Chip wide active={false} onClick={() => setAllPlaces(true)}>
+                        {places.length - placesShown.length} more…
+                      </Chip>
+                    )}
+                  </div>
+                  <button type="button" onClick={onManagePlaces} className="mt-1 min-h-11 text-sm font-medium text-link underline underline-offset-4">
+                    Change saved places
+                  </button>
+                </Field>
+              )}
               <Field label="Prayer" hint={!picked && salah ? "suggested from prayer times" : undefined}>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-1.5">
                   {options.map((name) => (
@@ -274,7 +335,7 @@ export function HostForm({
                 </div>
               </Field>
 
-              <Field label={startLabel(salah ?? 'Dhuhr')} hint={preview ? `at ${formatWhen(preview, now)}` : undefined}>
+              <Field label={startLabel(salah ?? 'Dhuhr')} hint={preview ? (everyDay ? `at ${formatClock(preview)}` : `at ${formatWhen(preview, now)}`) : undefined}>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-1.5">
                   {initial && (
                     <Chip active={timing.kind === 'fixed'} onClick={() => chooseTime({ kind: 'fixed', iso: initial.iqamah_time })}>
@@ -311,7 +372,9 @@ export function HostForm({
                     />
                     {/* A time that's already gone means tomorrow, which should never be a surprise. */}
                     <p id="time-day" className="mt-2 text-sm">
-                      {preview ? (
+                      {preview && everyDay ? (
+                        <EveryDayNote days={repeatsOn!} time={preview} missed={missedThisDay} original={initial!.iqamah_time} now={now} />
+                      ) : preview ? (
                         <>
                           <strong className="font-semibold capitalize">{dayName(preview, now)}</strong>, in {formatWait(minutesUntil(preview.toISOString(), now))}
                         </>
@@ -393,11 +456,28 @@ export function HostForm({
           {step === 'check' && (
             <>
               {!editing && <p className="-mt-3 text-muted">This is what people nearby will see.</p>}
+              {repeatsOn && (
+                <Field label="What do you want to change?">
+                  <div className="grid gap-1.5">
+                    <Chip active={!everyDay} onClick={() => setEveryDay(false)}>
+                      Only {dayName(initial!.iqamah_time, now) === 'today' ? "today's" : "tomorrow's"}
+                    </Chip>
+                    <Chip active={everyDay} onClick={() => setEveryDay(true)}>
+                      This one and every one after
+                    </Chip>
+                  </div>
+                  {everyDay && preview && (
+                    <p className="mt-2 text-sm">
+                      <EveryDayNote days={repeatsOn!} time={preview} missed={missedThisDay} original={initial!.iqamah_time} now={now} />
+                    </p>
+                  )}
+                </Field>
+              )}
               <div className={`${CARD} divide-y divide-line px-4`}>
                 <Summary
                   label="When"
-                  value={salah && preview ? `${SALAH_LABELS[salah]}, ${formatClock(preview)} ${dayName(preview, now)}` : 'Not set'}
-                  detail={preview ? (preview.getTime() > now ? `In ${formatWait(minutesUntil(preview.toISOString(), now))}` : 'Already started') : ''}
+                  value={salah && shown ? `${SALAH_LABELS[salah]}, ${formatClock(shown)} ${dayName(shown, now)}` : 'Not set'}
+                  detail={shown ? (shown.getTime() > now ? `In ${formatWait(minutesUntil(shown.toISOString(), now))}` : 'Already started') : ''}
                   onChange={() => change('when')}
                 />
                 <Summary label="Where" value={locationName.trim() || 'No name yet'} detail={notes.trim()} onChange={() => change('where')} />
@@ -483,6 +563,17 @@ export function HostForm({
   );
 }
 
+/** "Every Friday at 13:15 from now on", and what happens to this one if it's too late to change it. */
+function EveryDayNote({ days, time, missed, original, now }: { days: number[]; time: Date; missed: boolean; original: string; now: number }) {
+  const day = dayName(original, now);
+  return (
+    <>
+      {formatDays(days)} at <strong className="font-semibold">{formatClock(time)}</strong> from now on.
+      {missed && ` ${day === 'today' ? "Today's" : "Tomorrow's"} stays at ${formatClock(original)}, because that time has already gone.`}
+    </>
+  );
+}
+
 function Summary({ label, value, detail, onChange }: { label: string; value: string; detail: string; onChange: () => void }) {
   return (
     <div className="flex items-center gap-3 py-3">
@@ -507,6 +598,7 @@ function PinSummary({ source, gpsAccuracy, onAdjust }: { source: PinSource; gpsA
     place: 'The pin is at the place you searched for. Move it to the exact spot',
     map: "We don't know where you are, so the pin is in the middle of the map",
     adjusted: 'The pin is where you put it',
+    saved: 'The pin is at your saved place',
     existing: 'The pin is where it was',
   }[source];
 
@@ -554,13 +646,13 @@ function Field({ label, hint, htmlFor, children }: { label: string; hint?: strin
   );
 }
 
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+function Chip({ active, wide, onClick, children }: { active: boolean; /** As wide as its words, which may run to two lines. */ wide?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`min-h-11 rounded-full border px-2 text-[0.9375rem] font-medium ${active ? 'border-ink bg-ink text-paper' : 'border-handle bg-card hover:bg-sand'}`}
+      className={`min-h-11 border text-[0.9375rem] ${wide ? 'max-w-full rounded-3xl px-4 py-2 text-left break-words' : 'rounded-full px-2'} font-medium ${active ? 'border-ink bg-ink text-paper' : 'border-handle bg-card hover:bg-sand'}`}
     >
       {children}
     </button>

@@ -101,6 +101,11 @@ export function createDemoApi(): BeaconApi {
       return { ...row };
     },
 
+    // There's only ever one day of each here.
+    updateRegular(id, token, changes) {
+      return this.update(id, token, changes);
+    },
+
     async stopRegular(regularId, token) {
       await latency();
       if (regularTokens.get(regularId) !== token) return false;

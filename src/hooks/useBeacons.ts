@@ -368,15 +368,21 @@ export function useBeacons({ area, keepId = null, userId = null, onRemoteRemoval
   };
 
   /** Not optimistic: the host is waiting on the result anyway, and realtime tells everyone else. */
-  const updateBeacon = useCallback(async (id: string, changes: PrayerChanges): Promise<Prayer> => {
-    const updated = await beaconApi.update(id, hostTokenFor(id), changes);
-    setBeacons((prev) => prev.map((b) => (b.id === id ? updated : b)));
-    return updated;
-  }, []);
+  /** `everyDay` is for a regular jama'ah: this day and every one after. */
+  const updateBeacon = useCallback(
+    async (id: string, changes: PrayerChanges, everyDay = false): Promise<Prayer> => {
+      const updated = await beaconApi[everyDay ? 'updateRegular' : 'update'](id, hostTokenFor(id), changes);
+      setBeacons((prev) => prev.map((b) => (b.id === id ? updated : b)));
+      // Tomorrow's may be on the map already.
+      if (everyDay) void refresh();
+      return updated;
+    },
+    [refresh],
+  );
 
   /** Host-only; pass null to remove. */
-  const setBeaconPhoto = useCallback(async (id: string, imageBase64: string | null): Promise<void> => {
-    await beaconApi.setPhoto(id, hostTokenFor(id), imageBase64);
+  const setBeaconPhoto = useCallback(async (id: string, imageBase64: string | null, thisDayOnly: boolean): Promise<void> => {
+    await beaconApi.setPhoto(id, hostTokenFor(id), imageBase64, thisDayOnly);
     const stamp = imageBase64 ? new Date().toISOString() : null;
     setBeacons((prev) => prev.map((b) => (b.id === id ? { ...b, photo_updated_at: stamp } : b)));
   }, []);

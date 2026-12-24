@@ -37,6 +37,12 @@ export interface MyJamaahs {
   joined: Prayer[];
 }
 
+/** Looks at what lib/places.ts stores without loading it: most people have nothing to sync. */
+const loadKeptPlaces = async () => {
+  if (localStorage.getItem('saved_places')?.includes('"account":"')) return import('./places');
+  return null;
+};
+
 const redirectTo = () => window.location.origin + window.location.pathname;
 
 /** Emails a sign-in link (and a 6-digit code, if the email template includes it). */
@@ -56,8 +62,11 @@ export async function signInWithGoogle(): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
+  const places = await loadKeptPlaces();
+  await places?.syncPlaces();
   const { error } = await (await authClient()).signOut();
   if (error) throw error;
+  places?.dropAccountPlaces();
   if (pushStored()) {
     await import('./push').then((push) => push.forgetAccountPush()).catch((err) => console.warn('Notifications not updated', err));
   }
@@ -76,6 +85,7 @@ export async function saveProfile(displayName: string | null, showName: boolean)
 export async function deleteAccount(): Promise<void> {
   await rpc('delete_my_account');
   await (await authClient()).signOut({ scope: 'local' });
+  (await loadKeptPlaces())?.dropAccountPlaces();
   if (pushStored()) {
     await import('./push').then((push) => push.turnOffPush()).catch((err) => console.warn('Notifications to be removed later', err));
   }

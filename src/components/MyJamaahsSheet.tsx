@@ -1,4 +1,4 @@
-import { ChevronRight, LoaderCircle, Repeat, RotateCcw } from 'lucide-react';
+import { Bookmark, ChevronRight, LoaderCircle, Repeat, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { getMyJamaahs, restartRegular, type MyJamaahs, type RegularSummary } from '../lib/account';
 import { SALAH_LABELS } from '../lib/config';
@@ -13,10 +13,11 @@ interface Props {
   /** Open a beacon on the map. */
   onSelect: (beacon: Prayer) => void;
   onStopRegular: (regularId: string) => Promise<void>;
+  onOpenPlaces: () => void;
   notify: (tone: 'success' | 'error', text: string) => void;
 }
 
-export function MyJamaahsSheet({ open, onClose, onSelect, onStopRegular, notify }: Props) {
+export function MyJamaahsSheet({ open, onClose, onSelect, onStopRegular, onOpenPlaces, notify }: Props) {
   const [data, setData] = useState<MyJamaahs | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -100,6 +101,12 @@ export function MyJamaahsSheet({ open, onClose, onSelect, onStopRegular, notify 
             </Section>
           </>
         )}
+
+        <button type="button" onClick={onOpenPlaces} className={`${CARD} flex min-h-14 w-full items-center gap-3 px-3.5 text-left font-semibold hover:border-handle`}>
+          <Bookmark className="size-5 text-link" aria-hidden />
+          <span className="flex-1">Saved places</span>
+          <ChevronRight className="size-5 text-muted" aria-hidden />
+        </button>
       </div>
     </BottomSheet>
   );

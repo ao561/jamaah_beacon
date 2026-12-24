@@ -62,6 +62,7 @@ const MyJamaahsSheet = lazyPart(() => import('./components/MyJamaahsSheet').then
 const HelpSheet = lazyPart(() => import('./components/HelpSheet').then((m) => m.HelpSheet));
 const NotificationsSheet = lazyPart(() => import('./components/NotificationsSheet').then((m) => m.NotificationsSheet));
 const PushNudge = lazyPart(() => import('./components/PushNudge').then((m) => m.PushNudge));
+const PlacesSheet = lazyPart(() => import('./components/PlacesSheet').then((m) => m.PlacesSheet));
 const PrayerTimesSheet = lazyPart(() => import('./components/PrayerTimesSheet').then((m) => m.PrayerTimesSheet));
 const SearchSheet = lazyPart(() => import('./components/SearchSheet').then((m) => m.SearchSheet));
 const Welcome = lazyPart(() => import('./components/Welcome').then((m) => m.Welcome));
@@ -153,7 +154,7 @@ export default function App() {
 
   const geo = useGeolocation(locationAllowed);
   const auth = useAuth();
-  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | 'filters' | 'search' | 'times' | 'notifications' | null>(null);
+  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | 'filters' | 'search' | 'times' | 'notifications' | 'places' | null>(null);
   const theme = useTheme();
   const online = useOnline();
   const panelLayout = useMedia(PANEL_QUERY);
@@ -222,6 +223,7 @@ export default function App() {
   const [filters, setFilters] = useState(NO_FILTERS);
   /** Somewhere they searched for, to look around instead of where they are. */
   const [place, setPlace] = useState<Place | null>(null);
+  const placesFromForm = useRef(false);
   const [manualLocation, setManualLocation] = useState<Coords | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   /** What the host's pin says while they check the preview. */
@@ -506,14 +508,28 @@ export default function App() {
   };
 
   /** Photos upload after the beacon itself is saved; a failure here doesn't undo the beacon. */
-  const applyPhoto = async (id: string, change: BeaconFormValues['photo']) => {
+  const applyPhoto = async (id: string, change: BeaconFormValues['photo'], thisDayOnly = false) => {
     if (change.kind === 'keep') return;
     try {
-      await setBeaconPhoto(id, change.kind === 'set' ? change.base64 : null);
+      await setBeaconPhoto(id, change.kind === 'set' ? change.base64 : null, thisDayOnly);
     } catch (err) {
       console.error('Failed to save photo', err);
       notify('error', `Saved, but the photo didn't upload: ${errorMessage(err)}`);
     }
+  };
+
+  /** Where the pin starts: someone who's searched for a place is most likely hosting there. */
+  const usualDraft = (): Draft => {
+    const centre = map?.getCenter();
+    return {
+      coords: place?.coords ?? userLocation ?? (centre ? [centre.lat, centre.lng] : FALLBACK_CENTER),
+      source: place ? 'place' : geo.coords ? 'gps' : manualLocation ? 'manual' : 'map',
+    };
+  };
+  const pickSavedPlace = (coords: Coords | null) => {
+    const next: Draft = coords ? { coords, source: 'saved' } : usualDraft();
+    setDraft(next);
+    if (map) map.setView(centreBeside(map, next.coords, Math.max(map.getZoom(), 16), PIN_BODY_NUDGE), Math.max(map.getZoom(), 16));
   };
 
   const openCreate = () => {
@@ -526,11 +542,9 @@ export default function App() {
       setFormKey((k) => k + 1);
     }
     // A form that was put aside keeps its pin, unless that was only ever where they were standing.
-    if (!draft || editingId || (userLocation && draft.source !== 'adjusted')) {
-      const centre = map?.getCenter();
-      // Someone who's searched for a place is most likely hosting there.
-      const coords: Coords = place?.coords ?? userLocation ?? (centre ? [centre.lat, centre.lng] : FALLBACK_CENTER);
-      setDraft({ coords, source: place ? 'place' : geo.coords ? 'gps' : manualLocation ? 'manual' : 'map' });
+    if (!draft || editingId || (userLocation && draft.source !== 'adjusted' && draft.source !== 'saved')) {
+      const { coords, source } = usualDraft();
+      setDraft({ coords, source });
       if (map) {
         const zoom = Math.max(map.getZoom(), 16);
         void preload(HostForm).then(() => afterPaint(() => map.setView(centreBeside(map, coords, zoom), zoom)));
@@ -577,9 +591,9 @@ export default function App() {
   const handleSubmit = async (values: BeaconFormValues) => {
     if (!draft) return;
     const [latitude, longitude] = draft.coords;
-    const { repeatDays, photo, ...fields } = values;
+    const { repeatDays, everyDay, photo, ...fields } = values;
 
-    if (editingId) return saveEdit(editingId, { ...fields, latitude, longitude }, photo);
+    if (editingId) return saveEdit(editingId, { ...fields, latitude, longitude }, photo, everyDay);
 
     // Close the form straight away; the optimistic pin appears while the write is in flight.
     setMode('browse');
@@ -609,23 +623,27 @@ export default function App() {
     }
   };
 
-  const saveEdit = async (id: string, changes: PrayerChanges, photo: BeaconFormValues['photo']) => {
+  const saveEdit = async (id: string, changes: PrayerChanges, photo: BeaconFormValues['photo'], everyDay: boolean) => {
     const original = beacons.find((b) => b.id === id);
     // An unchanged time is left out: the server would reject a start time that's already passed.
     if (original && changes.iqamah_time && new Date(changes.iqamah_time).getTime() === new Date(original.iqamah_time).getTime()) {
       delete changes.iqamah_time;
     }
+    if (original && everyDay) {
+      // Only what they changed just now: this day may have one-off differences that shouldn't spread.
+      for (const key of Object.keys(changes) as (keyof PrayerChanges)[]) if (changes[key] === original[key]) delete changes[key];
+    }
     setMode('browse');
     setPublishing(true);
     setSubmitError(null);
     try {
-      const row = await updateBeacon(id, changes);
-      void applyPhoto(id, photo);
+      const row = original && everyDay && Object.keys(changes).length === 0 ? original : await updateBeacon(id, changes, everyDay);
+      void applyPhoto(id, photo, Boolean(row.regular_id) && !everyDay);
       setEditingId(null);
       setDraft(null);
       setFormKey((k) => k + 1);
       focusBeacon(row);
-      notify('success', 'Saved. Everyone sees the changes now.');
+      notify('success', everyDay ? 'Saved for this one and every one after.' : 'Saved. Everyone sees the changes now.');
     } catch (err) {
       console.error('Failed to update beacon', err);
       setSubmitError(`Couldn't save: ${errorMessage(err)}`);
@@ -689,6 +707,17 @@ export default function App() {
   };
 
   const closePanel = useCallback(() => setPanel(null), []);
+  /** Back to where they came from: the form they're part-way through, or their own list. */
+  const closePlaces = () => {
+    if (!placesFromForm.current) return setPanel('mine');
+    setPanel(null);
+    setMode('create');
+  };
+  const openPlaces = (fromForm: boolean) => {
+    placesFromForm.current = fromForm;
+    if (fromForm) openPanel('places');
+    else setPanel('places');
+  };
   const closePushNudge = () => {
     dismissPushNudge();
     setPushNudge(null);
@@ -699,7 +728,7 @@ export default function App() {
   };
 
   // Panels replace whatever sheet is open (the host form keeps its state, just hidden).
-  const openPanel = (next: 'account' | 'help' | 'search' | 'times' | 'notifications') => {
+  const openPanel = (next: 'account' | 'help' | 'search' | 'times' | 'notifications' | 'places') => {
     closeOpen();
     if (mode !== 'browse') setMode('browse');
     setPanel(next);
@@ -933,6 +962,8 @@ export default function App() {
           gpsAccuracy={geo.accuracy}
           error={submitError}
           onAdjustPin={startAdjustPin}
+          onPlace={pickSavedPlace}
+          onManagePlaces={() => openPlaces(true)}
           onPreview={setDraftLabel}
           onReady={markFormReady}
           onCancel={cancelCreate}
@@ -968,6 +999,7 @@ export default function App() {
           onClose={closePanel}
           onSelect={openFromMine}
           onStopRegular={stopRegular}
+          onOpenPlaces={() => openPlaces(false)}
           notify={notify}
         />
       )}
@@ -980,6 +1012,9 @@ export default function App() {
           where={place && !elsewhere ? place.name : userLocation && !elsewhere ? 'where you are' : 'the middle of the map'}
           onClose={closePanel}
         />
+      )}
+      {panel === 'places' && (
+        <PlacesSheet userId={auth.userId} offline={!online} onSignIn={accountsAvailable ? openAccount : undefined} onClose={closePlaces} />
       )}
       {panel === 'notifications' && <NotificationsSheet offline={!online} onClose={closePanel} notify={notify} />}
       {panel === 'help' && <HelpSheet onClose={closePanel} notifications={pushOffered()} onTrial={pushInTrial ? startTrial : undefined} />}

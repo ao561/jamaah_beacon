@@ -27,7 +27,7 @@ Jama'ah Beacon is a single-page React app with no server of its own. Vite builds
 
 ## Data and security
 
-The anon role can only `select` from `prayers`. Every write goes through `security definer` functions: `create_prayer`, `create_regular_prayer`, `update_prayer`, `join_prayer`, `leave_prayer`, `cancel_prayer`, `stop_regular_prayer`, `report_prayer`, `set_prayer_photo` and the account functions. Other safeguards:
+The anon role can only `select` from `prayers`. Every write goes through `security definer` functions: `create_prayer`, `create_regular_prayer`, `update_prayer`, `update_regular_prayer`, `join_prayer`, `leave_prayer`, `cancel_prayer`, `stop_regular_prayer`, `report_prayer`, `set_prayer_photo` and the account functions. Other safeguards:
 
 - **Recent rows only.** Reads only return beacons from the last hour onwards, so old location history can't be scraped.
 - **Write rules.** A new beacon's start time must fall within the next 24 hours, joins are refused 15 minutes after the start, and the count never drops below 1, since the host counts. Text lengths and lat/lng ranges are checked.
@@ -69,6 +69,10 @@ Only the display name is ever public. Emails stay in `auth.users`. `delete_my_ac
 Cancelling deletes the row immediately. Deleting a beacon cascades to its tokens, reports and photo.
 
 **Regular jama'ahs.** "Repeat every week" saves a template in `regular_prayers` (days, local time, time zone). Every 5 minutes a second `pg_cron` job (`materialize-regular-prayers`) creates an ordinary beacon for any template starting within the next 24 hours, at most one per template per local day. That means joining, sharing, reporting and realtime all work unchanged. Cancelling one day records a skip. Tomorrow's beacon can already be up while today's is on, so stopping a series, three reports, or deleting the host's account also takes away the later days. A template expires 30 days after its last +1, and is deactivated if one of its beacons is hidden by reports.
+
+The host can change one day (`update_prayer`) or that day and every one after (`update_regular_prayer`, in [`0012`](../supabase/migrations/0012_favourites_and_series_edits.sql)), which also changes the template and any later day already posted. For the second, the app sends only what was changed just now, so one-off differences don't spread. A new time is treated as a time of day in the template's time zone, and a day it has already passed on keeps its old time. `set_prayer_photo` takes `every_day` for the same choice.
+
+**Saved places.** For hosting somewhere again. They're kept in the browser's local storage by [`places.ts`](../src/lib/places.ts). Someone who's signed in can also keep them with their account: `keep_places` records that they agreed and adds this phone's, `sync_places` sends what changed and returns the list, and `forget_places` deletes the account's copy. Changes apply on the phone straight away and are sent when possible, so they work offline. The tables are in the private schema, and deleting the account deletes them.
 
 **Reports.** The reporter stops seeing the beacon immediately. Once 3 different devices report it, `hidden_at` is set and it disappears for everyone.
 

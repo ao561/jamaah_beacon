@@ -1,11 +1,13 @@
-import { BadgeCheck, Check, ChevronLeft, Flag, LoaderCircle, Navigation, Pencil, Repeat, Share2, WifiOff, X } from 'lucide-react';
+import { BadgeCheck, Bookmark, Check, ChevronLeft, Flag, LoaderCircle, Navigation, Pencil, Repeat, Share2, WifiOff, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNow, useNowAt } from '../hooks/useNow';
 import { usePhoto } from '../hooks/usePhoto';
+import { usePlaces } from '../hooks/usePlaces';
 import { SALAH_LABELS, startLabel } from '../lib/config';
 import { formatCountdown, upcomingDays } from '../lib/countdown';
 import { distanceMeters, formatDistance, formatWalk, isWalkable, walkingDirectionsUrl } from '../lib/geo';
 import type { Membership } from '../lib/memberships';
+import { findSaved, MAX_PLACES, savePlace } from '../lib/places';
 import { REPORT_REASONS, type ReportReason } from '../lib/reports';
 import { formatWait, getStage, minutesUntil } from '../lib/stage';
 import { dayName, formatAgo, formatClock, formatDays, getStatus, msUntil, statusMoments } from '../lib/time';
@@ -233,6 +235,7 @@ function Details({
             >
               <Pencil className="size-4" aria-hidden /> Edit details
             </button>
+            <SavePlaceButton beacon={beacon} />
             <ConfirmTextButton
               label={repeating ? `Cancel ${tomorrow ? 'tomorrow' : 'today'} only` : "Cancel this jama'ah"}
               confirmLabel="Tap again to cancel it for everyone"
@@ -292,6 +295,43 @@ function Timing({ beacon }: { beacon: Beacon }) {
   return pill(
     stage === 'soon' ? 'bg-soon text-on-soon' : 'bg-sand',
     <span role="timer">Starts in {left <= COUNTDOWN_MS ? formatCountdown(left) : formatWait(minutesUntil(beacon.iqamah_time, now))}</span>,
+  );
+}
+
+/** For hosting here again without typing it all in. It's only ever for the host: see lib/places.ts. */
+function SavePlaceButton({ beacon }: { beacon: Beacon }) {
+  const { places } = usePlaces();
+  const [full, setFull] = useState(false);
+  const place = {
+    name: beacon.location_name,
+    notes: beacon.location_notes,
+    latitude: beacon.latitude,
+    longitude: beacon.longitude,
+    sisters: beacon.sisters_friendly,
+    wudu: beacon.wudu_nearby,
+  };
+  if (findSaved(place, places)) {
+    return (
+      <p role="status" className="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-muted">
+        <Check className="size-4" aria-hidden /> Saved. Pick it next time you host
+      </p>
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setFull(!savePlace(place))}
+        className="flex h-11 w-full items-center justify-center gap-2 rounded-[0.875rem] bg-sand text-sm font-semibold text-link"
+      >
+        <Bookmark className="size-4" aria-hidden /> Save this place
+      </button>
+      {full && (
+        <p role="alert" className="text-center text-sm">
+          You've saved {MAX_PLACES} places, which is the most there's room for. Remove one when you next host.
+        </p>
+      )}
+    </>
   );
 }
 
