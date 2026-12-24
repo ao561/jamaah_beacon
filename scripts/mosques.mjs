@@ -12,6 +12,16 @@ const ATTEMPTS = 4;
 /** Fewer than this share of last time's means something went wrong, not that they closed. */
 const LEAST_SHARE = 0.9;
 
+let saved = { updated: '', mosques: [] };
+try {
+  saved = JSON.parse(readFileSync(FILE, 'utf8'));
+} catch {
+  // The first time.
+}
+const before = saved.mosques;
+
+const dateOf = (answer) => answer.osm3s.timestamp_osm_base.slice(0, 10);
+
 async function download() {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const server = SERVERS[attempt % SERVERS.length];
@@ -22,25 +32,22 @@ async function download() {
         body: new URLSearchParams({ data: QUERY }),
         signal: AbortSignal.timeout(100_000),
       });
-      if (response.ok) return await response.json();
-      console.log(`${server}: ${response.status}`);
+      const answer = response.ok ? await response.json() : null;
+      // Some servers run days behind, which would undo newer corrections.
+      if (answer && (answer.remark || dateOf(answer) >= saved.updated)) return answer;
+      console.log(`${server}: ${answer ? `its copy is from ${dateOf(answer)}, older than ours` : response.status}`);
     } catch (err) {
       console.log(`${server}: ${err.message}`);
     }
     await new Promise((r) => setTimeout(r, 5000));
   }
-  throw new Error('No server answered. They are shared and often busy, so try again later.');
+  throw new Error('No server had a newer list. They are shared and often busy, so try again later.');
 }
 
-const { elements, osm3s, remark } = await download();
-if (remark) throw new Error(`The answer is incomplete: ${remark}`);
+const answer = await download();
+if (answer.remark) throw new Error(`The answer is incomplete: ${answer.remark}`);
+const { elements } = answer;
 const mosques = clean(elements);
-let before = [];
-try {
-  before = JSON.parse(readFileSync(FILE, 'utf8')).mosques;
-} catch {
-  // The first time.
-}
 if (mosques.length < before.length * LEAST_SHARE) {
   throw new Error(`Only ${mosques.length} mosques, against ${before.length} before. Nothing was saved.`);
 }
@@ -48,7 +55,7 @@ if (mosques.length < before.length * LEAST_SHARE) {
 const rows = mosques.map((m) => JSON.stringify(toRow(m))).join(',\n');
 writeFileSync(
   FILE,
-  `{"licence":"© OpenStreetMap contributors, Open Database License (https://www.openstreetmap.org/copyright)","updated":"${osm3s.timestamp_osm_base.slice(0, 10)}","mosques":[\n${rows}\n]}\n`,
+  `{"licence":"© OpenStreetMap contributors, Open Database License (https://www.openstreetmap.org/copyright)","updated":"${dateOf(answer)}","mosques":[\n${rows}\n]}\n`,
 );
 
 const ids = new Set(before.map(([id]) => id));
