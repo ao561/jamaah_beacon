@@ -1,10 +1,12 @@
 import { BadgeCheck, Bookmark, Check, ChevronLeft, Flag, LoaderCircle, Navigation, Pencil, Repeat, Share2, WifiOff, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useNow, useNowAt } from '../hooks/useNow';
 import { useKept } from '../hooks/useKept';
 import { usePhoto } from '../hooks/usePhoto';
 import { useUpdates } from '../hooks/useUpdates';
-import { SALAH_LABELS, startLabel } from '../lib/config';
+import { unmentioned } from '../lib/amenities';
+import { ACTIONS_ID, SALAH_LABELS, startLabel } from '../lib/config';
 import { formatCountdown, upcomingDays } from '../lib/countdown';
 import { distanceMeters, formatDistance, formatWalk, isWalkable, walkingDirectionsUrl } from '../lib/geo';
 import type { Membership } from '../lib/memberships';
@@ -101,8 +103,43 @@ function Details({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  return (
-    <div className={card ? 'overflow-y-auto overscroll-contain p-5' : 'sheet-scroll min-h-0 flex-1 px-5'}>
+  // On phones the main button goes at the bottom of the screen, not of the sheet, which can be partly below it.
+  const [actionsAt, setActionsAt] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setActionsAt(document.getElementById(ACTIONS_ID)));
+  const notSaid = unmentioned(beacon);
+
+  const actions = (
+    <div className="flex gap-2">
+      {isHost ? (
+        <PrimaryButton onClick={() => onShare(beacon)}>
+          <Share2 className="size-5" aria-hidden /> Invite people
+        </PrimaryButton>
+      ) : (
+        <>
+          <JoinButton
+            pending={pending}
+            joined={membership !== undefined}
+            joining={busy === 'join'}
+            ended={ended}
+            offline={offline}
+            onClick={() => onJoin(beacon.id)}
+          />
+          <button
+            type="button"
+            onClick={() => onShare(beacon)}
+            disabled={pending}
+            aria-label="Share"
+            className="grid size-14 shrink-0 place-items-center rounded-[1.125rem] border border-line bg-card hover:bg-sand disabled:opacity-50"
+          >
+            <Share2 className="size-5" />
+          </button>
+        </>
+      )}
+    </div>
+  );
+
+  const scroller = (
+    <div className={card ? 'min-h-0 overflow-y-auto overscroll-contain p-5' : 'sheet-scroll min-h-0 flex-1 px-5 [--sheet-foot:6.5rem]'}>
       {card ? (
         <button type="button" onClick={onClose} aria-label="Close" className="float-right -mt-1.5 -mr-1.5 grid size-11 place-items-center rounded-full hover:bg-sand">
           <X className="size-5" />
@@ -127,6 +164,15 @@ function Details({
           <Timing beacon={beacon} />
         </div>
         {beacon.updated_at && <p className="-mt-2 text-sm text-muted">Updated by the host at {formatClock(beacon.updated_at)}</p>}
+
+        {offline && (
+          <p className="flex items-start gap-2.5 rounded-[1.125rem] bg-sand px-3.5 py-3 text-sm">
+            <WifiOff className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+            {isHost
+              ? "You're offline. You can change or cancel this once you're back online."
+              : "You're offline, so this may have changed. You can join once you're back online."}
+          </p>
+        )}
 
         <div className="flex flex-wrap items-center gap-3 rounded-[1.125rem] border border-line bg-card p-3.5">
           <div className="min-w-0 grow basis-40">
@@ -156,14 +202,19 @@ function Details({
           <Fact>
             {beacon.attendee_count} {beacon.attendee_count === 1 ? 'person' : 'people'} attending
           </Fact>
-          <Fact off={!beacon.sisters_friendly}>{beacon.sisters_friendly ? "Sisters' space" : "No sisters' space"}</Fact>
-          <Fact off={!beacon.wudu_nearby}>{beacon.wudu_nearby ? 'Wudu nearby' : 'No wudu nearby'}</Fact>
+          {beacon.sisters_friendly && <Fact>Sisters' space</Fact>}
+          {beacon.wudu_nearby && <Fact>Wudu nearby</Fact>}
           {repeating && (
             <Fact>
               <Repeat className="size-3.5" aria-hidden /> Regular, {formatDays(repeating)}
             </Fact>
           )}
         </ul>
+        {notSaid && (
+          <p className="-mt-1.5 text-sm text-muted">
+            {isHost ? "You haven't" : "The host hasn't"} mentioned {notSaid}.
+          </p>
+        )}
 
         {repeating && !ended && (
           <p className="-mt-1.5 text-sm text-muted">
@@ -171,42 +222,6 @@ function Details({
           </p>
         )}
 
-        {offline && (
-          <p className="flex items-start gap-2.5 rounded-[1.125rem] bg-sand px-3.5 py-3 text-sm">
-            <WifiOff className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
-            {isHost
-              ? "You're offline. You can change or cancel this once you're back online."
-              : "You're offline, so this may have changed. You can join once you're back online."}
-          </p>
-        )}
-
-        <div className="flex gap-2">
-          {isHost ? (
-            <PrimaryButton onClick={() => onShare(beacon)}>
-              <Share2 className="size-5" aria-hidden /> Invite people
-            </PrimaryButton>
-          ) : (
-            <>
-              <JoinButton
-                pending={pending}
-                joined={membership !== undefined}
-                joining={busy === 'join'}
-                ended={ended}
-                offline={offline}
-                onClick={() => onJoin(beacon.id)}
-              />
-              <button
-                type="button"
-                onClick={() => onShare(beacon)}
-                disabled={pending}
-                aria-label="Share"
-                className="grid size-14 shrink-0 place-items-center rounded-[1.125rem] border border-line bg-card hover:bg-sand disabled:opacity-50"
-              >
-                <Share2 className="size-5" />
-              </button>
-            </>
-          )}
-        </div>
         {membership?.role === 'attendee' && canManage && (
           <ConfirmTextButton
             label="Can't make it? Remove me"
@@ -286,6 +301,13 @@ function Details({
       </div>
     </div>
   );
+
+  return (
+    <>
+      {scroller}
+      {card ? <div className="shrink-0 border-t border-line px-5 pt-3 pb-4">{actions}</div> : actionsAt && createPortal(actions, actionsAt)}
+    </>
+  );
 }
 
 /** "Starts in 10 min", counting seconds near the end, then "Praying now". */
@@ -346,8 +368,8 @@ function SavePlaceButton({ beacon }: { beacon: Beacon }) {
   );
 }
 
-function Fact({ off, strong, children }: { off?: boolean; strong?: boolean; children: ReactNode }) {
-  const look = strong ? 'border-ink bg-ink text-paper' : off ? 'border-line text-muted' : 'border-sand bg-sand';
+function Fact({ strong, children }: { strong?: boolean; children: ReactNode }) {
+  const look = strong ? 'border-ink bg-ink text-paper' : 'border-sand bg-sand';
   return <li className={`flex items-center gap-1.5 rounded-full border px-3 py-1 ${look}`}>{children}</li>;
 }
 

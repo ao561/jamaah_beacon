@@ -300,7 +300,7 @@ export function useBeacons({ area, keepId = null, userId = null, onRemoteRemoval
         // The realtime insert may already have added the real row.
         setBeacons((prev) => [...prev.filter((b) => b.id !== tempId && b.id !== prayer.id), prayer]);
         editMemberships((m) => {
-          m[prayer.id] = { role: 'host', token: hostToken };
+          m[prayer.id] = { role: 'host', token: hostToken, at: Date.now() };
         });
         if (userIdRef.current) setServerRoles((r) => ({ ...r, [prayer.id]: 'host' }));
         if (regularId) {
@@ -334,7 +334,7 @@ export function useBeacons({ area, keepId = null, userId = null, onRemoteRemoval
         setCount(id, result.count);
         if (userIdRef.current) setServerRoles((r) => ({ ...r, [id]: 'attendee' }));
         editMemberships((m) => {
-          m[id] = { role: 'attendee', token: result.token };
+          m[id] = { role: 'attendee', token: result.token, at: Date.now() };
         });
       } finally {
         joining.current.delete(id);

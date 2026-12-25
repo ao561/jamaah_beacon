@@ -1,10 +1,10 @@
 import { Bell, X } from 'lucide-react';
 import { PRIMARY } from './ui';
 
-/** Offered once, after someone first joins or hosts. The phone's own question only comes after the next page. */
+/** Offered once, after someone first joins or hosts, above the button at the bottom. The phone's own question only comes after the next page. */
 export function PushNudge({ hosting, onOpen, onDismiss }: { hosting: boolean; onOpen: () => void; onDismiss: () => void }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1150] flex justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1150] flex justify-center p-3 pb-[calc(4.5rem+max(1.125rem,env(safe-area-inset-bottom)))] md:left-panel md:pb-3">
       <div
         role="dialog"
         aria-labelledby="push-nudge-title"

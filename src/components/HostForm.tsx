@@ -1,10 +1,13 @@
-import { Droplets, MapPin, Move, Repeat, Users, WifiOff } from 'lucide-react';
+import { Droplets, LocateFixed, MapPin, Move, Repeat, Users, WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useEvent } from '../hooks/useEvent';
 import { useNow } from '../hooks/useNow';
 import { useKept } from '../hooks/useKept';
+import { unmentioned } from '../lib/amenities';
 import { IQAMAH_OFFSETS, LOOKAHEAD_MINUTES, SALAH_LABELS, startLabel } from '../lib/config';
+import { formatDistance } from '../lib/geo';
 import { onDayOf, resolveIqamah, toTimeInput, type IqamahChoice } from '../lib/iqamah';
+import { isGuess, isRough, type PinSource } from '../lib/pin';
 import { places as savedPlaces, type SavedPlace } from '../lib/places';
 import { getPrayerSettings, METHODS, resetPrayerSettings, savePrayerSettings, type PrayerSettings } from '../lib/prayerSettings';
 import { describeWindow, jumuahComing, nextTimeFor, suggestSalah, timingWarning } from '../lib/prayerTimes';
@@ -15,8 +18,6 @@ import { BottomSheet } from './BottomSheet';
 import { PhotoPicker, type PhotoChange } from './PhotoPicker';
 import { PrayerSettingsPanel } from './PrayerSettingsPanel';
 import { Callout, CARD, INPUT, PRIMARY, Switch } from './ui';
-
-export type PinSource = 'gps' | 'manual' | 'place' | 'map' | 'adjusted' | 'saved' | 'existing';
 
 export type BeaconFormValues = Omit<NewPrayer, 'latitude' | 'longitude'> & {
   /** Weekdays to repeat on (0 = Sunday), or null for a one-off. Always null when editing. */
@@ -39,7 +40,6 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 
 const NAME_MAX = 80;
 const NOTES_MAX = 280;
-const LOW_ACCURACY_M = 50;
 /** Saved places shown before the rest are asked for, so the prayers stay in reach. */
 const PLACES_FIRST = 4;
 
@@ -62,6 +62,8 @@ interface Props {
   gpsAccuracy: number | null;
   error: string | null;
   onAdjustPin: () => void;
+  /** Omitted once they've been asked for their location. */
+  onUseLocation?: () => void;
   /** They picked a saved place, or null for somewhere else after all. */
   onPlace: (coords: Coords | null) => void;
   onManagePlaces: () => void;
@@ -90,6 +92,7 @@ export function HostForm({
   gpsAccuracy,
   error,
   onAdjustPin,
+  onUseLocation,
   onPlace,
   onManagePlaces,
   onPreview,
@@ -210,6 +213,10 @@ export function HostForm({
   const pinLabel = open && step === 'check' && salah && preview ? `${SALAH_LABELS[salah]} ${formatClock(shown!)}` : null;
   useEffect(() => showPreview(pinLabel), [pinLabel, showPreview]);
 
+  const guessed = isGuess(pinSource, gpsAccuracy);
+  // Once the pin's been put somewhere, there's nothing left to complain about.
+  useEffect(() => setLocalError(null), [guessed]);
+
   /** What's wrong with one step's answers, if anything. */
   const problemWith = (which: Step, at: Date): string | null => {
     if (which === 'when') {
@@ -222,6 +229,7 @@ export function HostForm({
       if (salah === 'Jumuah' && !isFriday(iqamah)) return "Jumu'ah is only on Fridays. Choose Dhuhr instead.";
       if (salah === 'Jumuah' && everyDay && repeatsOn!.some((day) => day !== 5)) return "This repeats on other days too, so it can't be Jumu'ah every time.";
     }
+    if (which === 'where' && guessed) return "Move the pin to where you'll be, so nobody goes to the wrong place.";
     if (which === 'where' && !locationName.trim()) return 'Add a short name for the place so people can find you.';
     if (which === 'check' && repeat && !editing && effectiveDays.length === 0) return 'Pick at least one day to repeat on.';
     return null;
@@ -233,7 +241,7 @@ export function HostForm({
     if (step !== 'check') {
       const problem = problemWith(step, submittedAt);
       if (problem) {
-        if (step === 'where') document.getElementById('location-name')?.focus();
+        if (step === 'where') document.getElementById(guessed ? 'move-pin' : 'location-name')?.focus();
         return setLocalError(problem);
       }
       // A saved place already says where.
@@ -259,6 +267,7 @@ export function HostForm({
     });
   };
 
+  const notSaid = unmentioned({ sisters_friendly: sisters, wudu_nearby: wudu });
   const number = STEPS.indexOf(step) + 1;
   const first = !changing && step === (editing ? 'check' : 'when');
   const back = () => (first ? onCancel() : go(changing ? 'check' : step === 'check' && place ? 'when' : STEPS[number - 2]));
@@ -417,7 +426,7 @@ export function HostForm({
 
           {step === 'where' && (
             <>
-              <PinSummary source={pinSource} gpsAccuracy={gpsAccuracy} onAdjust={onAdjustPin} />
+              <PinSummary source={pinSource} gpsAccuracy={gpsAccuracy} onAdjust={onAdjustPin} onUseLocation={onUseLocation} />
               <Field label="Name of the place" htmlFor="location-name">
                 <input
                   id="location-name"
@@ -484,7 +493,7 @@ export function HostForm({
                 <Summary
                   label="Good to know"
                   value={[sisters && "Sisters' space", wudu && 'Wudu nearby'].filter(Boolean).join(', ')}
-                  detail={sisters ? (wudu ? '' : 'No wudu nearby') : wudu ? "No sisters' space" : "No sisters' space or wudu nearby"}
+                  detail={notSaid ? `You haven't mentioned ${notSaid}` : ''}
                   onChange={() => change('where')}
                 />
               </div>
@@ -589,13 +598,14 @@ function Summary({ label, value, detail, onChange }: { label: string; value: str
   );
 }
 
-function PinSummary({ source, gpsAccuracy, onAdjust }: { source: PinSource; gpsAccuracy: number | null; onAdjust: () => void }) {
-  const needsAdjusting = source === 'map' || source === 'place';
-  const lowAccuracy = source === 'gps' && gpsAccuracy !== null && gpsAccuracy > LOW_ACCURACY_M;
+function PinSummary({ source, gpsAccuracy, onAdjust, onUseLocation }: { source: PinSource; gpsAccuracy: number | null; onAdjust: () => void; onUseLocation?: () => void }) {
+  const guess = isGuess(source, gpsAccuracy);
+  const needsAdjusting = guess || source === 'place';
   const label = {
-    gps: "The pin is where you are now",
+    gps: guess ? 'We only know roughly where you are' : 'The pin is where you are now',
     manual: 'The pin is at the location you set',
     place: 'The pin is at the place you searched for. Move it to the exact spot',
+    area: 'The pin is in the middle of the place you searched for',
     map: "We don't know where you are, so the pin is in the middle of the map",
     adjusted: 'The pin is where you put it',
     saved: 'The pin is at your saved place',
@@ -608,10 +618,18 @@ function PinSummary({ source, gpsAccuracy, onAdjust }: { source: PinSource; gpsA
         <MapPin className={`mt-0.5 size-5 shrink-0 ${needsAdjusting ? '' : 'text-link'}`} aria-hidden />
         <div className="flex-1">
           <p className="font-medium">{label}</p>
-          {lowAccuracy && <p className="mt-0.5 text-sm text-muted">That's only accurate to {Math.round(gpsAccuracy)} m here, so move it to the exact spot.</p>}
+          {source === 'gps' && isRough(gpsAccuracy) && (
+            <p className={`mt-0.5 text-sm ${guess ? '' : 'text-muted'}`}>That's only accurate to {formatDistance(gpsAccuracy)} here, so move it to the exact spot.</p>
+          )}
         </div>
       </div>
+      {source === 'map' && onUseLocation && (
+        <button type="button" onClick={onUseLocation} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-[0.875rem] bg-card text-sm font-semibold text-link">
+          <LocateFixed className="size-4" aria-hidden /> Use my location
+        </button>
+      )}
       <button
+        id="move-pin"
         type="button"
         onClick={onAdjust}
         className={`mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-[0.875rem] text-sm font-semibold ${needsAdjusting ? 'bg-ink text-paper' : 'bg-sand text-link'}`}

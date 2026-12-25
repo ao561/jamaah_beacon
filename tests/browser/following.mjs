@@ -195,7 +195,7 @@ try {
     check('says what is over', /Ended/.test(x));
     check('fits', !(await over()));
     await t.shot('mine.png');
-    check('offers signing in', /see the ones you host/.test(x));
+    check('offers signing in', /on your other devices too/.test(x));
     await click('Close', 700);
     await menu("My jama'ahs");
     check('a change is shown once', !/New time/.test(await text()));

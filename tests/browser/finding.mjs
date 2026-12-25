@@ -181,6 +181,8 @@ try {
     check('says when offline', await t.until(`${text}.includes('search once')`));
   }
   if (part === 'host') {
+    // The next time a clock says this can be later today, in the small hours.
+    const dayOf = (clock) => (clock > new Date().toTimeString().slice(0, 5) ? 'today' : 'tomorrow');
     await t.ev(
       "window.sent=[];const f=window.fetch;window.fetch=(u,o)=>{if(/rpc\\/create/.test(String(u)))window.sent.push([String(u).split('/').pop(),JSON.parse(o.body)]);return f(u,o)};0",
     );
@@ -192,8 +194,8 @@ try {
     const fajr = await v();
     check('Fajr suggests a morning time', /^0[4-8]:/.test(fajr ?? ''), fajr);
     check(
-      'and says tomorrow',
-      await t.ev("/tomorrow, in \\d+ h/i.test(document.querySelector('#time-day').textContent)"),
+      'and says which day',
+      await t.ev(`/${dayOf(fajr)}, in \\d+/i.test(document.querySelector('#time-day').textContent)`),
       await t.ev("document.querySelector('#time-day')?.textContent"),
     );
     check('no warning', await t.ev(`!${text}.includes('Check your local')`));
@@ -208,13 +210,16 @@ try {
     await next();
     await setv('#location-name', 'Halls');
     await next();
-    check('preview says tomorrow', await t.ev(`${text}.includes('06:45 tomorrow')`));
+    const day = dayOf('06:45');
+    check('preview says which day', await t.ev(`${text}.includes('06:45 ${day}')`));
     await click('Repeat every week');
-    const dn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(Date.now() + 24 * H).getDay()];
+    const dn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][
+      new Date(Date.now() + (day === 'today' ? 0 : 24) * H).getDay()
+    ];
     check('repeats on that day', await t.ev(`${text}.includes('${dn}s at 06:45')`));
     await t.shot(mode + '-check.png');
     const at = new Date();
-    at.setDate(at.getDate() + 1);
+    at.setDate(at.getDate() + (day === 'today' ? 0 : 1));
     at.setHours(6, 45, 0, 0);
     mine = row(9, 1, { salah_name: 'Fajr', iqamah_time: at.toISOString(), location_name: 'Place 9', regular_id: R, repeat_days: [at.getDay()] });
     rows = [...rows.slice(0, 5), mine];
@@ -222,18 +227,28 @@ try {
     check('published', await t.until(`${text}.includes('beacon is live')&&!!document.querySelector('#beacon-title')`));
     const c = (await t.ev('window.sent'))[0];
     check(
-      'sent for tomorrow',
+      'sent for that day',
       c?.[0] === 'create_regular_prayer' && c[1].beacon.iqamah_time === at.toISOString() && c[1].days.join() === String(at.getDay()),
       c,
     );
-    check('details say tomorrow', await t.ev("document.querySelector('#beacon-title').textContent.includes('tomorrow')"));
+    check(
+      'details say if it is tomorrow',
+      (await t.ev("document.querySelector('#beacon-title').textContent.includes('tomorrow')")) === (day === 'tomorrow'),
+    );
     check('next days shown', await t.ev(`/Next after this:.*\\w{3} \\d+ \\w{3}, /.test(${text}.replace(/\\n/g,' '))`));
-    check('cancel names the day', await t.ev(`!!${btn('Cancel tomorrow only')}`));
+    check('cancel names the day', await t.ev(`!!${btn('Cancel ' + day + ' only')}`));
     await sleep(700);
     await t.shot(mode + '-details.png');
     await click('Stop repeating');
     await click('Tap again to stop');
-    check('stopping takes it away', await t.until(`${text}.includes("It won't come up again")&&!document.querySelector('#beacon-title')`));
+    check(
+      "stopping takes it away, unless it's today",
+      await t.until(
+        day === 'today'
+          ? `${text}.includes("Today's jama'ah is still on")&&!!document.querySelector('#beacon-title')`
+          : `${text}.includes("It won't come up again")&&!document.querySelector('#beacon-title')`,
+      ),
+    );
   }
   if (part === 'link') {
     check('a shared link for tomorrow opens', await t.until("document.querySelector('#beacon-title')?.textContent.includes('tomorrow')"));

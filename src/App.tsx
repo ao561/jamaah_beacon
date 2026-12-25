@@ -2,7 +2,7 @@ import type L from 'leaflet';
 import { LoaderCircle, LocateFixed, LocateOff, Plus } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { BeaconAction } from './components/BeaconDetails';
-import type { BeaconFormValues, PinSource } from './components/HostForm';
+import type { BeaconFormValues } from './components/HostForm';
 import { HomeSheet, sheetHeightCss } from './components/HomeSheet';
 import { lazyPart } from './components/lazyPart';
 import { MapView } from './components/MapView';
@@ -23,7 +23,7 @@ import { useViewport } from './hooks/useViewport';
 import { accountsAvailable } from './lib/account';
 import { nextArea } from './lib/area';
 import { beaconApi, isDemoMode } from './lib/beacons';
-import { FALLBACK_CENTER, SALAH_LABELS } from './lib/config';
+import { ACTIONS_ID, SALAH_LABELS } from './lib/config';
 import { countFilters, matches, NO_FILTERS } from './lib/filters';
 import type { Place } from './lib/geocode';
 import { MAPTILER_KEY } from './lib/env';
@@ -42,6 +42,7 @@ import { getRegularHosts, membershipFor } from './lib/memberships';
 import { saveLastView } from './lib/lastSeen';
 import type { Mosque } from './lib/mosques';
 import { nearby, nearbyOrigin } from './lib/nearby';
+import type { PinSource } from './lib/pin';
 import { qiblaBearing } from './lib/qibla';
 import { dismissPushNudge, joinPushTrial, pushInTrial, pushOffered, pushStored, pushWorthSuggesting } from './lib/pushState';
 import type { ReportReason } from './lib/reports';
@@ -81,6 +82,8 @@ type Mode = 'browse' | 'create' | 'adjust-pin' | 'set-location';
 interface Draft {
   coords: Coords;
   source: PinSource;
+  /** How far out it could be in metres, when it came from GPS. */
+  accuracy?: number | null;
 }
 
 const FOCUS_ZOOM = 17;
@@ -124,7 +127,8 @@ export default function App() {
   const [welcomeOpen, setWelcomeOpen] = useState(() => !hasBeenWelcomed() && beaconIdFromUrl() === null);
   const [locationAllowed, setLocationAllowed] = useState(() => !welcomeOpen && !locationLater());
   const [installNudgeOpen, setInstallNudgeOpen] = useState(false);
-  const [pushNudge, setPushNudge] = useState<'host' | 'attendee' | null>(null);
+  /** A host is only asked once they've had the chance to invite people. */
+  const [pushNudge, setPushNudge] = useState<'host-waiting' | 'host' | 'attendee' | null>(null);
 
   const shareLocation = () => {
     allowLocation();
@@ -137,11 +141,10 @@ export default function App() {
     else askForLocationLater();
   });
 
-  /** After a first join or host: the moment people are most likely to want the app. */
   /** After joining or hosting: keep notifications in step, or offer them, or else the home screen. */
   const afterCommitting = (role: 'host' | 'attendee') => {
     if (pushOffered() && pushStored()) void syncPush(true);
-    else if (pushWorthSuggesting()) setPushNudge(role);
+    else if (pushWorthSuggesting()) setPushNudge(role === 'host' ? 'host-waiting' : role);
     else maybeNudgeInstall();
   };
   const maybeNudgeInstall = () => {
@@ -258,7 +261,11 @@ export default function App() {
   const { from: origin, elsewhere } = useMemo(() => nearbyOrigin(place?.coords ?? userLocation, centre), [place, userLocation, centre]);
   const near = useMemo(() => nearby(visible, origin, filters.radiusKm), [visible, origin, filters.radiusKm]);
   const laterCount = useMemo(() => nearby(later, origin, filters.radiusKm).beacons.length, [later, origin, filters.radiusKm]);
-  const heights = useMemo(() => sheetHeights(viewport.height, viewport.rem, showingDetails && !panelLayout), [viewport, showingDetails, panelLayout]);
+  const hasButton = selected !== null;
+  const heights = useMemo(
+    () => sheetHeights(viewport.height, viewport.rem, showingDetails && !panelLayout, hasButton),
+    [viewport, showingDetails, panelLayout, hasButton],
+  );
 
   const extras = useExtras(loadState !== 'loading');
 
@@ -480,8 +487,24 @@ export default function App() {
     }
   });
 
+  /** Searching while hosting is for finding where to put the pin. */
+  const searchForPin = useRef(false);
+  const openSearch = () => {
+    searchForPin.current = mode === 'create' || mode === 'adjust-pin';
+    openPanel('search');
+  };
+  const closeSearch = useEvent(() => {
+    setPanel(null);
+    if (searchForPin.current) setMode('create');
+  });
   const pickPlace = (picked: Place) => {
     setPanel(null);
+    if (searchForPin.current) {
+      setDraft({ coords: picked.coords, source: 'area' });
+      setMode('adjust-pin');
+      afterPaint(() => map?.setView(picked.coords, picked.zoom));
+      return;
+    }
     closeOpen();
     setPlace(picked);
     // It may still be about to jump to the first GPS fix.
@@ -519,13 +542,11 @@ export default function App() {
   };
 
   /** Where the pin starts: someone who's searched for a place is most likely hosting there. */
-  const usualDraft = (): Draft => {
-    const centre = map?.getCenter();
-    return {
-      coords: place?.coords ?? userLocation ?? (centre ? [centre.lat, centre.lng] : FALLBACK_CENTER),
-      source: place ? 'place' : geo.coords ? 'gps' : manualLocation ? 'manual' : 'map',
-    };
-  };
+  const usualDraft = (): Draft => ({
+    coords: place?.coords ?? userLocation ?? centre,
+    source: place ? (place.zoom < 16 ? 'area' : 'place') : geo.coords ? 'gps' : manualLocation ? 'manual' : 'map',
+    accuracy: geo.accuracy,
+  });
   const pickSavedPlace = (coords: Coords | null) => {
     const next: Draft = coords ? { coords, source: 'saved' } : usualDraft();
     setDraft(next);
@@ -542,12 +563,12 @@ export default function App() {
       setFormKey((k) => k + 1);
     }
     // A form that was put aside keeps its pin, unless that was only ever where they were standing.
-    if (!draft || editingId || (userLocation && draft.source !== 'adjusted' && draft.source !== 'saved')) {
-      const { coords, source } = usualDraft();
-      setDraft({ coords, source });
+    if (!draft || editingId || ((userLocation || place) && draft.source !== 'adjusted' && draft.source !== 'saved')) {
+      const next = usualDraft();
+      setDraft(next);
       if (map) {
         const zoom = Math.max(map.getZoom(), 16);
-        void preload(HostForm).then(() => afterPaint(() => map.setView(centreBeside(map, coords, zoom), zoom)));
+        void preload(HostForm).then(() => afterPaint(() => map.setView(centreBeside(map, next.coords, zoom), zoom)));
       }
     }
     setMode('create');
@@ -567,6 +588,13 @@ export default function App() {
     if (map && draft) map.setView(centreBeside(map, draft.coords, map.getZoom(), PIN_BODY_NUDGE), map.getZoom());
   });
   const drafting = mode === 'create' && draft !== null;
+  // The first GPS fix, or a much better one, can arrive after the pin was put down. Ones they've placed are left alone.
+  useEffect(() => {
+    if (!geo.coords || !draft || mode === 'adjust-pin') return;
+    if (draft.source !== 'map' && !(draft.source === 'gps' && geo.accuracy! < draft.accuracy! / 2)) return;
+    setDraft({ coords: geo.coords, source: 'gps', accuracy: geo.accuracy });
+    if (mode === 'create') afterPaint(recentreDraft);
+  }, [geo, draft, mode, recentreDraft]);
   useEffect(() => {
     const form = drafting && document.getElementById('host-form')?.closest('[data-sheet]')?.firstElementChild;
     if (!form) return;
@@ -586,6 +614,11 @@ export default function App() {
   const startAdjustPin = () => {
     if (draft) map?.flyTo(draft.coords, Math.max(map.getZoom(), FOCUS_ZOOM), { duration: 0.5 });
     setMode('adjust-pin');
+  };
+  /** Even if they didn't move it: they've had a good look at where it is. */
+  const finishAdjustPin = () => {
+    if (draft?.source !== 'existing') setDraft(draft && { ...draft, source: 'adjusted' });
+    setMode('create');
   };
 
   const handleSubmit = async (values: BeaconFormValues) => {
@@ -698,7 +731,9 @@ export default function App() {
   const handleShare = async (beacon: Beacon) => {
     try {
       const result = await shareBeacon(beacon);
-      if (result !== 'dismissed') beaconApi.track('share');
+      if (result === 'dismissed') return;
+      beaconApi.track('share');
+      if (pushNudge === 'host-waiting') setPushNudge('host');
       if (result === 'copied') notify('success', 'Link copied. Paste it into your group chat.');
     } catch (err) {
       console.error('Failed to share beacon', err);
@@ -846,7 +881,7 @@ export default function App() {
         onTimes={() => openPanel('times')}
         onMine={() => openPanel('mine')}
         onNotifications={pushOffered() ? () => openPanel('notifications') : undefined}
-        onSearch={MAPTILER_KEY ? () => openPanel('search') : undefined}
+        onSearch={MAPTILER_KEY ? openSearch : undefined}
         account={accountsAvailable ? { signedIn: auth.userId !== null, onOpen: openAccount } : undefined}
       />
 
@@ -871,8 +906,8 @@ export default function App() {
         </Banner>
       )}
       {mode === 'adjust-pin' && (
-        <Banner action={<BannerButton onClick={() => setMode('create')}>Done</BannerButton>}>
-          Drag the pin, or tap the map, to mark the exact spot.
+        <Banner action={<BannerButton onClick={finishAdjustPin}>Done</BannerButton>}>
+          Drag the pin, or tap the map, to mark the exact spot.{draft?.source === 'map' && MAPTILER_KEY && ' Far from here? Search for it first.'}
         </Banner>
       )}
 
@@ -935,18 +970,24 @@ export default function App() {
         </section>
       )}
 
-      {/* Always at the bottom of the screen, however far the sheet is open. */}
-      {mode === 'browse' && panel === null && !detailsInSheet && (
-        <div className="fixed inset-x-0 bottom-0 z-[1060] bg-paper px-3.5 pt-2 pb-[max(1.125rem,env(safe-area-inset-bottom))] md:right-auto md:w-panel md:px-5">
-          <button
-            type="button"
-            onClick={openCreate}
-            disabled={publishing}
-            className="flex h-13.5 w-full items-center justify-center gap-2 rounded-[1.125rem] bg-brand text-[1.0625rem] font-semibold text-on-brand transition hover:bg-brand-strong active:scale-[0.98] disabled:opacity-70"
-          >
-            {publishing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Plus className="size-5" strokeWidth={2.6} aria-hidden />}
-            {publishing ? 'Publishing…' : draft && !editingId ? 'Carry on hosting' : "Host a Jama'ah"}
-          </button>
+      {/* Always at the bottom of the screen, however far the sheet is open. The details put their own button here. */}
+      {mode === 'browse' && panel === null && (
+        <div
+          key={String(detailsInSheet)}
+          id={detailsInSheet ? ACTIONS_ID : undefined}
+          className="fixed inset-x-0 bottom-0 z-[1060] empty:hidden bg-paper px-3.5 pt-2 pb-[max(1.125rem,env(safe-area-inset-bottom))] md:right-auto md:w-panel md:px-5"
+        >
+          {!detailsInSheet && (
+            <button
+              type="button"
+              onClick={openCreate}
+              disabled={publishing}
+              className="flex h-13.5 w-full items-center justify-center gap-2 rounded-[1.125rem] bg-brand text-[1.0625rem] font-semibold text-on-brand transition hover:bg-brand-strong active:scale-[0.98] disabled:opacity-70"
+            >
+              {publishing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Plus className="size-5" strokeWidth={2.6} aria-hidden />}
+              {publishing ? 'Publishing…' : draft && !editingId ? 'Carry on hosting' : "Host a Jama'ah"}
+            </button>
+          )}
         </div>
       )}
 
@@ -961,9 +1002,10 @@ export default function App() {
           onSignIn={accountsAvailable ? openAccount : undefined}
           coords={draft.coords}
           pinSource={draft.source}
-          gpsAccuracy={geo.accuracy}
+          gpsAccuracy={draft.accuracy ?? null}
           error={submitError}
           onAdjustPin={startAdjustPin}
+          onUseLocation={locationAllowed ? undefined : shareLocation}
           onPlace={pickSavedPlace}
           onManagePlaces={() => openPlaces(true)}
           onPreview={setDraftLabel}
@@ -974,9 +1016,9 @@ export default function App() {
         />
       )}
 
-      {pushNudge && mode === 'browse' && panel === null && (
+      {pushNudge && !(pushNudge === 'host-waiting' && showingDetails) && mode === 'browse' && panel === null && (
         <PushNudge
-          hosting={pushNudge === 'host'}
+          hosting={pushNudge !== 'attendee'}
           onOpen={() => {
             closePushNudge();
             openPanel('notifications');
@@ -999,6 +1041,7 @@ export default function App() {
         <MyJamaahsSheet
           open={panel === 'mine'}
           userId={auth.userId}
+          loaded={live}
           offline={!online}
           onSignIn={accountsAvailable ? openAccount : undefined}
           onClose={closePanel}
@@ -1010,7 +1053,7 @@ export default function App() {
       )}
 
       {panel === 'filters' && <FilterSheet filters={filters} onChange={setFilters} count={near.beacons.length} onClose={closePanel} />}
-      {panel === 'search' && <SearchSheet near={centre} offline={!online} onPick={pickPlace} onClose={closePanel} />}
+      {panel === 'search' && <SearchSheet near={centre} offline={!online} onPick={pickPlace} onClose={closeSearch} />}
       {panel === 'times' && (
         <PrayerTimesSheet
           coords={origin}

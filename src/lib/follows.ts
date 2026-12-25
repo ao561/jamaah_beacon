@@ -37,13 +37,14 @@ export interface Series {
 
 export const MAX_FOLLOWS = 20;
 
-const lookUp = (ids: string[]) => rpc<Series[]>('followed_series', { ids });
+/** What each of these regular jama'ahs is doing now. */
+export const seriesNow = (ids: string[]) => rpc<Series[]>('followed_series', { ids });
 
 /** The account's list has only ids. Also tells ones removed on another device from ones that are over. */
 async function merge(list: Followed[], here: Followed[]): Promise<Followed[]> {
   const missing = here.filter((f) => !list.some((l) => l.id === f.id));
   const unknown = missing.filter((f) => !f.ended).map((f) => f.id);
-  const exist = new Set(unknown.length > 0 ? (await lookUp(unknown)).map((s) => s.id) : []);
+  const exist = new Set(unknown.length > 0 ? (await seriesNow(unknown)).map((s) => s.id) : []);
   return [
     ...list.map((l) => here.find((f) => f.id === l.id) ?? l),
     ...missing.filter((f) => !exist.has(f.id)).map((f) => ({ ...f, ended: true })),
@@ -110,7 +111,7 @@ export async function checkFollows(): Promise<FollowedNow[] | null> {
   if (followedIds().join() !== before.join()) tellPush();
 
   const { items } = follows.get();
-  const series = items.length > 0 ? await lookUp(ids(items)) : [];
+  const series = items.length > 0 ? await seriesNow(ids(items)) : [];
   const find = (id: string) => series.find((s) => s.id === id) ?? null;
   follows.note(
     follows.get().items.map((f) => {

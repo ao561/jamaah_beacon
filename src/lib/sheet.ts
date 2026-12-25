@@ -16,12 +16,12 @@ export interface SheetHeights {
   full: number;
 }
 
-/** Heights in pixels. Details get more room than the list. */
-export function sheetHeights(viewport: number, rem: number, details: boolean): SheetHeights {
+/** Heights in pixels. Details get more room than the list, and a jama'ah's also need some for the button below them. */
+export function sheetHeights(viewport: number, rem: number, details: boolean, button = false): SheetHeights {
   const full = Math.max(0, viewport - HEADER_REM * rem);
-  const peek = Math.min(full, (details ? 9.5 : 8.5) * rem);
+  const peek = Math.min(full, (button ? 14.5 : details ? 9.5 : 8.5) * rem);
   const wanted = details ? viewport * 0.62 : viewport * 0.535;
-  return { peek, half: Math.min(full, Math.max(wanted, peek + 8 * rem)), full };
+  return { peek, half: Math.min(full, Math.max(wanted, peek + (button ? 4 : 8) * rem)), full };
 }
 
 /** Where a sheet let go of at `height`, moving at `velocity` (px per ms, up is positive), comes to rest. */

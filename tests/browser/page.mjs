@@ -72,11 +72,23 @@ export const loadAxe = (tab) => tab.ev(fs.readFileSync(path.join(import.meta.dir
 
 // --- Chrome ---
 
+const CENTRAL_LONDON = [51.5074, -0.1278, 20];
+
 /**
  * Opens the build in Chrome, with bench/server.mjs standing in for the database and the map.
- * `before` is run in the page before the app; `srv.state.hook` answers the app's requests.
+ * `before` is run in the page before the app; `srv.state.hook` answers the app's requests. `location` is where
+ * the phone is, as [latitude, longitude, accuracy in metres], or null if it isn't sharing that.
  */
-export async function open({ dist = DIST, beacons = 20, welcomed = true, before = '', width = 390, height = 844, dark = false } = {}) {
+export async function open({
+  dist = DIST,
+  beacons = 20,
+  welcomed = true,
+  before = '',
+  width = 390,
+  height = 844,
+  dark = false,
+  location = CENTRAL_LONDON,
+} = {}) {
   const srv = await start(dist, 20000 + (process.pid % 20000));
   srv.state.beacons = beacons;
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'beacon-'));
@@ -147,6 +159,12 @@ export async function open({ dist = DIST, beacons = 20, welcomed = true, before 
     await c('Page.addScriptToEvaluateOnNewDocument', {
       source: (welcomed ? "localStorage.setItem('welcomed','1');" : '') + (dark ? "localStorage.setItem('theme','dark');" : '') + before,
     });
+    const locate = async ([latitude, longitude, accuracy]) => {
+      await send('Browser.setPermission', { permission: { name: 'geolocation' }, setting: 'granted', origin: srv.O });
+      await c('Emulation.setGeolocationOverride', { latitude, longitude, accuracy });
+    };
+    if (location) await locate(location);
+    else await send('Browser.setPermission', { permission: { name: 'geolocation' }, setting: 'denied', origin: srv.O });
     const ev = async (x) => {
       const r = await c('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true });
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
@@ -155,6 +173,7 @@ export async function open({ dist = DIST, beacons = 20, welcomed = true, before 
     return {
       c,
       ev,
+      locate,
       go: (u = '/') => c('Page.navigate', { url: srv.O + u }),
       until: async (x, ms = 8000) => {
         for (let t = 0; t < ms; t += 50) {

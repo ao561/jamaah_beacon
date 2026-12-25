@@ -5,7 +5,7 @@ const clock = (iso) =>
   `(()=>{const D=Date,off=new D(${JSON.stringify(iso)}).getTime()-D.now();const N=function(...a){return new.target?Reflect.construct(D,a.length?a:[D.now()+off],new.target):new D(D.now()+off).toString()};N.prototype=D.prototype;N.now=()=>D.now()+off;N.parse=D.parse;N.UTC=D.UTC;window.Date=N})();`;
 const at = part === 'night' ? '2026-12-24T23:30:00Z' : '2026-12-24T12:30:00Z';
 const useClock = part === 'times' || part === 'night' || part === 'quiet';
-const b = await open({ ...look, before: "localStorage.setItem('has_font','1');" + (useClock ? clock(at) : '') });
+const b = await open({ ...look, location: null, before: "localStorage.setItem('has_font','1');" + (useClock ? clock(at) : '') });
 const st = b.srv.state;
 const base = st.rows()[0];
 let rows =

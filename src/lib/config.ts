@@ -3,6 +3,9 @@ import type { Coords, SalahName } from './types';
 /** Used when geolocation is denied or unavailable (central London). */
 export const FALLBACK_CENTER: Coords = [51.5074, -0.1278];
 
+/** Where the details put their main button on phones, so it's always in reach (see App.tsx). */
+export const ACTIONS_ID = 'actions';
+
 /** Fetch window, relative to now. Must stay inside the RLS insert/select windows in the migration. */
 export const LOOKBACK_MINUTES = 45;
 export const LOOKAHEAD_MINUTES = 24 * 60;

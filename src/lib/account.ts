@@ -28,7 +28,6 @@ export interface RegularSummary {
   timezone: string;
   days: number[];
   active: boolean;
-  expires_at: string;
 }
 
 export interface MyJamaahs {

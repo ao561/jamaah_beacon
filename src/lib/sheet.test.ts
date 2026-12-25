@@ -5,8 +5,8 @@ describe('sheetHeights', () => {
   it('puts the three positions in order, on tall and short phones and with large text', () => {
     for (const viewport of [500, 667, 844, 932]) {
       for (const rem of [16, 24]) {
-        for (const details of [false, true]) {
-          const { peek, half, full } = sheetHeights(viewport, rem, details);
+        for (const [details, button] of [[false], [true], [true, true]]) {
+          const { peek, half, full } = sheetHeights(viewport, rem, details, button);
           expect(peek).toBeLessThanOrEqual(half);
           expect(half).toBeLessThanOrEqual(full);
           expect(full).toBeLessThan(viewport);
@@ -14,6 +14,11 @@ describe('sheetHeights', () => {
       }
     }
   });
+});
+
+it("keeps the time in view above a jama'ah's button", () => {
+  const [mosque, jamaah] = [false, true].map((button) => sheetHeights(667, 16, true, button).peek);
+  expect(jamaah - mosque).toBeGreaterThanOrEqual(80);
 });
 
 describe('settle', () => {

@@ -44,7 +44,7 @@ Muslims pray five times a day, ideally together, but away from a mosque it's har
 
 **Private by default.** Which prayers someone attends can reveal their religion. Your location stays on your device, jama'ahs are deleted about a day after they start, and anything that shows a habit needs separate consent. See the [privacy policy](https://jamaah-beacon.vercel.app/privacy).
 
-**Tested where it matters.** Unit tests, about 300 checks of the real migrations in an in-memory Postgres, and about 430 browser checks, including automated accessibility scans in light and dark. [How the tests work](tests/README.md).
+**Tested where it matters.** Unit tests, over 350 checks of the real migrations in an in-memory Postgres, and over 500 browser checks, including automated accessibility scans in light and dark. [How the tests work](tests/README.md).
 
 **Free to run.** Everything fits within free tiers, with [the limits and what happens at each one](docs/ARCHITECTURE.md#free-tier-limits) written down.
 

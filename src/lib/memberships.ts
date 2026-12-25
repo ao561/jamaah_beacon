@@ -9,6 +9,8 @@ export interface Membership {
   token: string | null;
   /** Known from the signed-in account rather than this device; the server checks it on every action. */
   viaAccount?: boolean;
+  /** When this device joined or hosted it (epoch ms). Missing from ones saved before this was kept. */
+  at?: number;
 }
 
 export type Memberships = Record<string, Membership>;

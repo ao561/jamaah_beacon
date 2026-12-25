@@ -72,6 +72,12 @@ Cancelling deletes the row immediately. Deleting a beacon cascades to its tokens
 
 The host can change one day (`update_prayer`) or that day and every one after (`update_regular_prayer`, in [`0012`](../supabase/migrations/0012_favourites_and_series_edits.sql)), which also changes the template and any later day already posted. For the second, the app sends only what was changed just now, so one-off differences don't spread. A new time is treated as a time of day in the template's time zone, and a day it has already passed on keeps its old time. `set_prayer_photo` takes `every_day` for the same choice.
 
+**The host's pin.** A pin in the wrong place sends people to the wrong place, so the app won't publish one that's only a guess ([`pin.ts`](../src/lib/pin.ts)): the middle of the map, the middle of a town that was searched for, or a GPS fix that's out by more than 500 m. The host has to move or confirm it first. Searching while hosting puts the pin at the result. A first or much better fix moves the pin, unless the host has placed it.
+
+**My jama'ahs.** Works without an account: [`mine.ts`](../src/lib/mine.ts) uses the tokens on the device and the beacons already loaded, and only asks the server about recent ones that are somewhere else and regular ones it hosts. Someone signed in also gets the account's, from `my_jamaahs`.
+
+**Sisters' space and wudu** are stored as yes or no, but no only means the host didn't tick it. So the app says it hasn't been mentioned, never that there isn't any.
+
 **Saved places.** For hosting somewhere again. They're kept in the browser's local storage by [`kept.ts`](../src/lib/kept.ts). Someone who's signed in can also keep them with their account: `keep_places` records that they agreed and adds this phone's, `sync_places` sends what changed and returns the list, and `forget_places` deletes the account's copy. Changes apply on the phone straight away and are sent when possible, so they work offline. The tables are in the private schema, and deleting the account deletes them.
 
 **Following.** For regular jama'ahs, kept in the same way as saved places ([`follows.ts`](../src/lib/follows.ts), [`0013`](../supabase/migrations/0013_following.sql)), with its own consent. `followed_series` says what each one is doing now, and the phone compares that with what it last saw. If someone also agrees to be told, `save_push` stores which ones their phone follows (`private.push_series`, role `follower`). Followers aren't linked to each day: whoever follows the series and hasn't joined that day is its audience (`private.push_listeners`), so leaving a day puts them back. A change to the whole series is one message. The trigger on `regular_prayers` runs before its days are changed and marks the transaction (`beacon.series_changing`), so the days' own triggers stay quiet for followers.
@@ -114,7 +120,7 @@ To stop all sending at once, run `select cron.unschedule('send-push');`. `push_s
 
 **Usage stats.** Anonymous daily counters in `private.daily_stats`, filled by database triggers and by a `track_event` function that only accepts a fixed set of event names.
 
-**Layout.** Panels are bottom sheets on phones and a left side panel from 640 px wide. When a beacon or the qibla line is focused, the map is centred in whatever area the header and open panel leave uncovered (measured via `data-sheet`).
+**Layout.** Panels are bottom sheets on phones and a left side panel from 640 px wide. When a beacon or the qibla line is focused, the map is centred in whatever area the header and open panel leave uncovered (measured via `data-sheet`). On phones, a jama'ah's main button is drawn into a bar at the bottom of the screen (`ACTIONS_ID`), because the sheet itself can be partly below it. The notifications card sits above that bar, and a host only sees it once they've invited people or closed the details.
 
 **Dark mode.** An inline script in `index.html` applies a saved dark theme before first paint.
 
