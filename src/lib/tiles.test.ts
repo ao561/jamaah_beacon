@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { canAffordSharp, CLOSEST_ZOOM, tileSources } from './tiles';
+import { canAffordSharp, CLOSEST_ZOOM, tileSources, widerUrl } from './tiles';
 
 const hosts = (dark = false) => tileSources(dark).map((s) => new URL(s.url).hostname);
 const keys = (carto: string, maptiler: string) => {
@@ -50,4 +50,16 @@ it('skips the bigger map images on slow connections and with data saver on', () 
   expect(canAffordSharp({ effectiveType: '4g' })).toBe(true);
   expect(canAffordSharp({ effectiveType: '3g' })).toBe(false);
   expect(canAffordSharp({ effectiveType: '4g', saveData: true })).toBe(false);
+});
+
+describe('widerUrl', () => {
+  it('asks CARTO for standard images without names', () => {
+    keys('abc', 'def');
+    expect(widerUrl()).toBe('https://basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}.png?key=abc');
+  });
+
+  it("isn't worth MapTiler's small allowance", () => {
+    keys('', 'def');
+    expect(widerUrl()).toBeUndefined();
+  });
 });

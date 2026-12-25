@@ -124,6 +124,8 @@ To stop all sending at once, run `select cron.unschedule('send-push');`. `push_s
 
 **Map tiles.** [`src/lib/tiles.ts`](../src/lib/tiles.ts) uses CARTO's `voyager` style when `VITE_CARTO_KEY` is set. Dark mode recolours the same images with a CSS filter, because the street names in CARTO's own dark style are nearly black. Phones that report a slow connection or data saver get standard images instead of double-resolution ones, about 330 KB instead of 870 KB for a first screen of central London. Safari doesn't report either, so iPhones always get the sharp ones. After 4 failed images in a row while online, the map switches to MapTiler (`VITE_MAPTILER_KEY`) until the app is reopened. A missing, mistyped or withdrawn CARTO key isn't caught by this, because CARTO then sends images that say "API key required" instead of failing. With neither key it uses OpenStreetMap's public tiles, recoloured the same way. Keys are public by nature, so restrict them to your domains in each dashboard, including the preview ones for CARTO (`*.your-project.vercel.app`). CARTO's terms forbid copying its images onto a server, keeping them on a device for more than 30 days, and hiding the credit line.
 
+**Zooming out.** Zooming out shows places whose images haven't been asked for, which would be blank until they arrive. [`src/components/WiderMap.tsx`](../src/components/WiderMap.tsx) keeps five wider maps underneath (zooms 14, 11, 8, 5 and 2), so those places are blurry for a moment instead. They're about 26 small images without names, or 420 KB in central London, fetched at low priority after the first jama'ahs and kept by the browser for 30 days. They're skipped with data saver on, or without a CARTO key.
+
 **Usage stats.** Anonymous daily counters in `private.daily_stats`, filled by database triggers and by a `track_event` function that only accepts a fixed set of event names.
 
 **Layout.** Panels are bottom sheets on phones and a left side panel from 640 px wide. When a beacon or the qibla line is focused, the map is centred in whatever area the header and open panel leave uncovered (measured via `data-sheet`). On phones, a jama'ah's main button is drawn into a bar at the bottom of the screen (`ACTIONS_ID`), because the sheet itself can be partly below it. The notifications card sits above that bar, and a host only sees it once they've invited people or closed the details.
@@ -160,7 +162,7 @@ Limits as published in December 2026. Check usage monthly, and weekly once anyth
 
 | Service | Free limit | What uses it | At the limit |
 | --- | --- | --- | --- |
-| CARTO (main map) | 5 million requests a month for non-commercial use, 1 million for commercial | One per map image: about 12 for a first visit, and more as the map moves | They may slow or block requests, and MapTiler takes over. For non-commercial use, [ask them](mailto:support-basemaps@carto.com) for a higher limit first |
+| CARTO (main map) | 5 million requests a month for non-commercial use, 1 million for commercial | One per map image: about 40 for a first visit, and more as the map moves | They may slow or block requests, and MapTiler takes over. For non-commercial use, [ask them](mailto:support-basemaps@carto.com) for a higher limit first |
 | MapTiler (place search and backup map) | 100,000 requests a month | A place search is 2 for each pause in typing, so about 4 to 8. Each backup map image counts as 4 | Search and backup maps stop until next month. The main map isn't affected |
 | Supabase live updates | 200 people connected at once, 2 million messages a month | One connection per open app; one message per change per person in that area | New connections are refused; the app falls back to refetching every minute |
 | Supabase data | 5 GB sent a month, 500 MB stored | Loading beacons and photos | See Supabase's billing page |
@@ -169,7 +171,7 @@ Limits as published in December 2026. Check usage monthly, and weekly once anyth
 | Vercel | 100 GB and 1 million requests a month | About 270 KB for a first visit, almost nothing after | See Vercel's usage page |
 | Sentry | 5,000 errors a month | Crashes | Later reports are dropped |
 
-**Maps.** Assuming 12 to 50 map images a visit, CARTO's non-commercial allowance covers at least 100,000 visits a month, against 2,000 to 6,000 on MapTiler alone. CARTO's [terms](https://carto.com/legal/basemap-terms/) count an app as commercial if it charges, earns money (ads included) or is run by a business. If that changes, tell them. They can also withdraw free access at any time without notice, which is why MapTiler stays set up. If both fall through, [OpenFreeMap](https://openfreemap.org) has no limits, but needs a much larger map library.
+**Maps.** Assuming 40 to 100 map images a visit, CARTO's non-commercial allowance covers at least 50,000 visits a month. MapTiler alone would cover 2,000 to 6,000, without the wider maps. CARTO's [terms](https://carto.com/legal/basemap-terms/) count an app as commercial if it charges, earns money (ads included) or is run by a business. If that changes, tell them. They can also withdraw free access at any time without notice, which is why MapTiler stays set up. If both fall through, [OpenFreeMap](https://openfreemap.org) has no limits, but needs a much larger map library.
 
 ## Scaling notes
 

@@ -837,6 +837,7 @@ export default function App() {
     () =>
       extras && (
         <>
+          <extras.WiderMap />
           <extras.MosqueMarkers selected={mosque} onSelect={tapMosque} />
           {qiblaFrom && <extras.QiblaLine from={qiblaFrom} />}
         </>

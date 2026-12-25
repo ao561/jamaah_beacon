@@ -7,7 +7,7 @@ import { SALAH_LABELS } from '../lib/config';
 import type { MapView as View } from '../lib/lastSeen';
 import { beaconIcon, draftIcon, groupIcon, userIcon } from '../lib/markerIcons';
 import { getStage, pinLabel, type Stage } from '../lib/stage';
-import { CLOSEST_ZOOM, FAILURES_BEFORE_SWITCHING, tileSources } from '../lib/tiles';
+import { CLOSEST_ZOOM, FAILURES_BEFORE_SWITCHING, FURTHEST_ZOOM, tileSources } from '../lib/tiles';
 import type { Beacon, Coords } from '../lib/types';
 
 interface Props {
@@ -198,6 +198,9 @@ export const MapView = memo(function MapView({
       ref={onReady}
       center={start.centre}
       zoom={start.zoom}
+      minZoom={FURTHEST_ZOOM}
+      // Going past a limit and springing back would show what's beyond the world.
+      bounceAtZoomLimits={false}
       zoomControl={false}
       attributionControl={false}
       className="h-full w-full"

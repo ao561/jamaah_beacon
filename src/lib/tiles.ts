@@ -15,6 +15,8 @@ export interface TileSource {
 
 /** As close as the map goes. */
 export const CLOSEST_ZOOM = 19;
+/** Any further out and the whole world is smaller than the screen, with nothing around it. */
+export const FURTHEST_ZOOM = 3;
 
 /** This many images failing in a row means the provider is down or refusing us, not one lost request. */
 export const FAILURES_BEFORE_SWITCHING = 4;
@@ -73,3 +75,13 @@ export function tileSources(dark: boolean, sharp = SHARP): TileSource[] {
   }
   return sources;
 }
+
+/**
+ * Images for the wider maps underneath (components/WiderMap.tsx), which are only seen for a moment. Standard
+ * ones are enough, without names, which would be huge and cut off. Only CARTO's allowance is large enough.
+ */
+export const widerUrl = (): string | undefined =>
+  import.meta.env.VITE_CARTO_KEY?.trim() ? tileSources(false, false)[0].url.replace('/voyager/', '/voyager_nolabels/') : undefined;
+
+/** Not when someone has asked to save data. */
+export const canPrefetch = (): boolean => !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
