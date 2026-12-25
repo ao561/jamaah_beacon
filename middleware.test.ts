@@ -112,6 +112,13 @@ describe('middleware', () => {
     expect(description).toMatch(/has ended or was cancelled/);
   });
 
+  it('says a regular one can be looked up, even once that day has gone', async () => {
+    stubFetch({ rows: [] });
+    expect((await meta(await run(`?b=${ID}&s=${ID}`))).description).toMatch(/see when it&#39;s next on/);
+    stubFetch();
+    expect((await meta(await run(`?b=${ID}&s=${ID}`))).description).toMatch(/^Iqamah 12:15/);
+  });
+
   it("serves the plain page if Supabase can't be reached, rather than saying it ended", async () => {
     stubFetch({ supabaseStatus: 503 });
     expect(passedThrough(await run(`?b=${ID}`))).toBe(true);

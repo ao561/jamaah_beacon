@@ -38,7 +38,7 @@ interface Props {
   busy: BeaconAction | null;
   userLocation: Coords | null;
   qiblaOnMap: boolean;
-  onToggleQibla: () => void;
+  onToggleQibla: (bearing: number) => void;
   onJoin: (id: string) => void;
   onLeave: (id: string) => void;
   onCancel: (id: string) => void;
@@ -287,9 +287,10 @@ function Details({
 
         <QiblaCard coords={coords} showingOnMap={qiblaOnMap} onToggleMap={onToggleQibla} />
 
-        {(beacon.host_name || beacon.host_verified) && (
+        {(beacon.host_name || beacon.host_verified !== undefined) && !(isHost && !beacon.host_verified) && (
           <p className="flex items-center justify-center gap-1.5 text-sm text-muted">
             {beacon.host_name && <span>Hosted by {beacon.host_name}</span>}
+            {!beacon.host_verified && !beacon.host_name && <span>Host not verified: posted without an account</span>}
             {beacon.host_verified && (
               <span className="flex items-center gap-1 font-semibold text-link" title="The host is signed in with a confirmed email or Google account">
                 <BadgeCheck className="size-4" aria-hidden /> {beacon.host_name ? 'Verified' : 'Verified host'}

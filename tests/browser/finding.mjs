@@ -232,7 +232,7 @@ try {
     mine = row(9, 1, { salah_name: 'Fajr', iqamah_time: at.toISOString(), location_name: 'Place 9', regular_id: R, repeat_days: [at.getDay()] });
     rows = [...rows.slice(0, 5), mine];
     await next();
-    check('published', await t.until(`${text}.includes('beacon is live')&&!!document.querySelector('#beacon-title')`));
+    check('published', await t.until(`${text}.includes("jama'ah is live")&&!!document.querySelector('#beacon-title')`));
     const c = (await t.ev('window.sent'))[0];
     check(
       'sent for that day',

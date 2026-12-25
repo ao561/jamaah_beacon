@@ -2,6 +2,7 @@ import type L from 'leaflet';
 import { LoaderCircle, LocateFixed, LocateOff, Plus } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { BeaconAction } from './components/BeaconDetails';
+import type { Gone } from './components/EndedSheet';
 import type { BeaconFormValues } from './components/HostForm';
 import { HomeSheet, sheetHeightCss } from './components/HomeSheet';
 import { lazyPart } from './components/lazyPart';
@@ -43,7 +44,6 @@ import { saveLastView } from './lib/lastSeen';
 import type { Mosque } from './lib/mosques';
 import { nearby, nearbyOrigin } from './lib/nearby';
 import type { PinSource } from './lib/pin';
-import { qiblaBearing } from './lib/qibla';
 import { dismissPushNudge, joinPushTrial, pushInTrial, pushOffered, pushStored, pushWorthSuggesting } from './lib/pushState';
 import type { ReportReason } from './lib/reports';
 import { shareBeacon, syncBeaconUrl } from './lib/share';
@@ -51,7 +51,7 @@ import { coveredMap, DETAILS_CARD_QUERY, PANEL_QUERY, sheetHeights, visibleCentr
 import { hideShell } from './lib/shell';
 import { comesUpAt, dayName, formatWhen, getStatus, isLater, statusMoments } from './lib/time';
 import type { Beacon, Coords, Prayer, PrayerChanges } from './lib/types';
-import { beaconIdFromUrl, reportsInUrl } from './lib/url';
+import { beaconIdFromUrl, reportsInUrl, seriesIdFromUrl } from './lib/url';
 
 // Everything the first screen doesn't show is downloaded when it's opened.
 const AccountSheet = lazyPart(() => import('./components/AccountSheet').then((m) => m.AccountSheet));
@@ -65,6 +65,7 @@ const NotificationsSheet = lazyPart(() => import('./components/NotificationsShee
 const PushNudge = lazyPart(() => import('./components/PushNudge').then((m) => m.PushNudge));
 const PlacesSheet = lazyPart(() => import('./components/PlacesSheet').then((m) => m.PlacesSheet));
 const PrayerTimesSheet = lazyPart(() => import('./components/PrayerTimesSheet').then((m) => m.PrayerTimesSheet));
+const EndedSheet = lazyPart(() => import('./components/EndedSheet').then((m) => m.EndedSheet));
 const ReportsSheet = lazyPart(() => import('./components/ReportsSheet').then((m) => m.ReportsSheet));
 const SearchSheet = lazyPart(() => import('./components/SearchSheet').then((m) => m.SearchSheet));
 const Welcome = lazyPart(() => import('./components/Welcome').then((m) => m.Welcome));
@@ -158,7 +159,7 @@ export default function App() {
 
   const geo = useGeolocation(locationAllowed);
   const auth = useAuth();
-  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | 'filters' | 'search' | 'times' | 'notifications' | 'places' | 'reports' | null>(() =>
+  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | 'filters' | 'search' | 'times' | 'notifications' | 'places' | 'reports' | 'ended' | null>(() =>
     reportsInUrl() ? 'reports' : null,
   );
   const theme = useTheme();
@@ -402,12 +403,12 @@ export default function App() {
     setMosque(null);
   };
 
-  const toggleQibla = (beacon: Beacon) => {
+  const toggleQibla = (beacon: Beacon, degrees: number) => {
     const showing = qiblaFor === beacon.id;
     setQiblaFor(showing ? null : beacon.id);
     if (showing || !map) return;
     // Centre the line rather than the pin, so its whole length is in view.
-    const bearing = (qiblaBearing([beacon.latitude, beacon.longitude]) * Math.PI) / 180;
+    const bearing = (degrees * Math.PI) / 180;
     const nudge: [number, number] = [Math.sin(bearing) * QIBLA_LINE_MID_PX, -Math.cos(bearing) * QIBLA_LINE_MID_PX];
     const zoom = map.getZoom();
     map.flyTo(centreBeside(map, [beacon.latitude, beacon.longitude], zoom, nudge), zoom, { duration: 0.4 });
@@ -422,7 +423,7 @@ export default function App() {
     if (target) {
       focusBeacon(target);
     } else {
-      notify('error', "That jama'ah has ended or was cancelled.");
+      openEnded(id, seriesIdFromUrl());
       syncBeaconUrl(null);
       if (geo.coords) map.setView(centreBeside(map, geo.coords, 16), 16);
       else centredOnUser.current = false;
@@ -430,11 +431,17 @@ export default function App() {
   }, [map, loadState, live, focusBeacon, centreBeside, notify, geo.coords]);
 
   const openReports = useEvent(() => openPanel('reports'));
+  /** A link or notification to one that's over. */
+  const [gone, setGone] = useState<Gone | null>(null);
+  const openEnded = useEvent((id: string, series: string | null = null) => {
+    setGone({ id, series });
+    openPanel('ended');
+  });
   // A notification was tapped while the app was open.
   const openFromNotification = useEvent(async (id: string) => {
     try {
       const row = live.find((b) => b.id === id) ?? (await beaconApi.fetchActive(area, id)).rows.find((b) => b.id === id);
-      if (!row) return notify('error', "That jama'ah has ended or was cancelled.");
+      if (!row) return openEnded(id);
       if (mode !== 'browse') {
         if (editingId) cancelCreate();
         else setMode('browse');
@@ -462,8 +469,8 @@ export default function App() {
   // Keep the address bar shareable; skipped until any deep link has been handled.
   useEffect(() => {
     if (deepLinkId.current) return;
-    syncBeaconUrl(selectedId && !isPendingId(selectedId) ? selectedId : null);
-  }, [selectedId]);
+    syncBeaconUrl(selected && !isPendingId(selected.id) ? selected : null);
+  }, [selected?.id]);
 
   const closeDetails = useEvent(() => {
     const row = selectedId ? `[data-beacon="${selectedId}"]` : mosque && `[data-mosque="${mosque.id}"]`;
@@ -649,7 +656,7 @@ export default function App() {
       setConfirmId(row.id);
       // Open it so the host can invite people straight away.
       focusBeacon(row);
-      notify('success', `Your ${SALAH_LABELS[row.salah_name]} beacon is live${repeat ? ' and will repeat' : ''}.`);
+      notify('success', `Your ${SALAH_LABELS[row.salah_name]} jama'ah is live${repeat ? ' and will repeat' : ''}.`);
       afterCommitting('host');
     } catch (err) {
       console.error('Failed to create beacon', err);
@@ -809,7 +816,7 @@ export default function App() {
       busy={busy?.id === selected.id ? busy.action : null}
       userLocation={userLocation}
       qiblaOnMap={qiblaFor === selected.id}
-      onToggleQibla={() => toggleQibla(selected)}
+      onToggleQibla={(bearing) => toggleQibla(selected, bearing)}
       onJoin={handleJoin}
       onLeave={handleLeave}
       onCancel={handleCancel}
@@ -1072,6 +1079,19 @@ export default function App() {
         <PlacesSheet userId={auth.userId} offline={!online} onSignIn={accountsAvailable ? openAccount : undefined} onClose={closePlaces} />
       )}
       {panel === 'notifications' && <NotificationsSheet offline={!online} onClose={closePanel} notify={notify} />}
+      {panel === 'ended' && gone && (
+        <EndedSheet
+          gone={gone}
+          onOpen={openFromMine}
+          onNotifications={() => setPanel('notifications')}
+          onNearby={(was) =>
+            was && !userLocation
+              ? pickPlace({ id: '', name: was.location_name, detail: '', coords: [was.latitude, was.longitude], zoom: 15 })
+              : closePanel()
+          }
+          onClose={closePanel}
+        />
+      )}
       {panel === 'reports' && (
         <ReportsSheet userId={auth.userId} onSignIn={openAccount} onNotifications={() => setPanel('notifications')} onClose={closePanel} notify={notify} />
       )}

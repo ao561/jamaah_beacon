@@ -203,6 +203,8 @@ try {
     check('even one that was not loaded', await t.until("document.querySelector('.home-sheet').innerText.includes('Place 9')"));
     await t.ev(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'open-beacon',id:${JSON.stringify(id(7))}}}))`);
     check('or says it has gone', await t.until(`${text}.includes('has ended or was cancelled')`));
+    await t.ev("document.querySelector('[data-sheet]:not([hidden]) [aria-label=Close]').click()");
+    await sleep(500);
     await click('All jama', 500).catch(() => {});
     await click('Host a Jama', 900);
     await t.ev(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'open-beacon',id:${JSON.stringify(id(1))}}}))`);

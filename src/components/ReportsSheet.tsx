@@ -137,7 +137,7 @@ function ReportCard({
         <p className="mt-1 break-words">{b.location_name}</p>
         {b.location_notes && <p className="text-sm break-words text-muted">{b.location_notes}</p>}
         <p className="mt-1 text-sm text-muted">
-          {b.host_name ? `Hosted by ${b.host_name}` : b.host_verified ? 'Verified host' : 'Anonymous host'} · {b.attendee_count} going
+          {b.host_name ? `Hosted by ${b.host_name}` : b.host_verified ? 'Verified host' : 'Host not verified'} · {b.attendee_count} going
           {b.repeat_days && ` · Repeats ${formatDays(b.repeat_days)}`}
         </p>
         <a

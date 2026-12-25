@@ -10,7 +10,7 @@ const ALIGNED_DEG = 5;
 interface Props {
   coords: Coords;
   showingOnMap: boolean;
-  onToggleMap: () => void;
+  onToggleMap: (bearing: number) => void;
 }
 
 export function QiblaCard({ coords, showingOnMap, onToggleMap }: Props) {
@@ -78,7 +78,7 @@ export function QiblaCard({ coords, showingOnMap, onToggleMap }: Props) {
       <div className="mt-3 flex gap-2">
         <button
           type="button"
-          onClick={onToggleMap}
+          onClick={() => onToggleMap(bearing)}
           aria-pressed={showingOnMap}
           className={`flex flex-1 items-center justify-center gap-1.5 h-11 rounded-[0.875rem] text-sm font-semibold ${
             showingOnMap

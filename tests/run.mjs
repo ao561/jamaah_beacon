@@ -22,6 +22,7 @@ const BROWSER = {
   notifications: ['join light', 'nojoin', 'iphonejoin', 'blockedjoin', 'open', 'refuse', 'blocked', 'iphone', 'offline', 'worker', 'push'],
   'saved-places': ['save', 'host light', 'host small', 'many', 'edit light', 'account', 'axe light', 'axe dark'],
   following: ['follow light', 'follow small', 'pushon', 'mine light', 'account', 'axe light', 'axe dark'],
+  'old-links': ['once light', 'once small', 'weekly light', 'weekly small', 'posted', 'over', 'unknown', 'located', 'live', 'axe light', 'axe dark'],
   'zooming-out': ['light', 'dark', 'saver'],
   reports: ['review light', 'review small', 'off', 'others', 'visitor', 'axe light', 'axe dark'],
   'host-updates': ['host light', 'host small', 'host wide', 'guest light', 'guest small', 'settings', 'axe light', 'axe dark'],

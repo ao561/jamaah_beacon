@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // (Vercel type-checks this file with the root tsconfig, which only has browser types.)
 
-// Rich link previews for shared beacons (/?b=<id>). WhatsApp, iMessage and friends read a page's
+// Rich link previews for shared beacons (/?b=<id>, and &s=<series> for a regular one). WhatsApp, iMessage and friends read a page's
 // Open Graph tags without running its JavaScript, so this Vercel Routing Middleware fills them in
 // from the beacon before index.html is served. People get the same page as always; anything
 // unexpected (no such beacon, Supabase slow or down) falls through to the plain page.
@@ -47,7 +47,7 @@ export default async function middleware(request: Request): Promise<Response> {
     const [beacon, page] = await Promise.all([fetchBeacon(id), fetchPage(request, url.origin)]);
     if (!page) return next();
     const live = beacon && Date.now() < Date.parse(beacon.iqamah_time) + hideAfterMs(beacon.salah_name);
-    const html = withPreview(page, live ? previewFor(beacon) : ENDED, url.toString());
+    const html = withPreview(page, live ? previewFor(beacon) : url.searchParams.has('s') ? ENDED_REGULAR : ENDED, url.toString());
     return new Response(html, {
       headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate' },
     });
@@ -99,6 +99,11 @@ interface Preview {
 const ENDED: Preview = {
   title: "Jama'ah Beacon",
   description: "This jama'ah has ended or was cancelled. Open Jama'ah Beacon to find another one nearby.",
+};
+
+const ENDED_REGULAR: Preview = {
+  title: "Jama'ah Beacon",
+  description: "That day's jama'ah has ended or was cancelled. Tap to see when it's next on.",
 };
 
 /** "Asr jama'ah at Library, 2nd floor" / "Iqamah 16:15 · 4 going · Wudu nearby. Tap to …" */

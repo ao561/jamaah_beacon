@@ -105,7 +105,7 @@ try {
     let c = await cards();
     check(
       'says why, and that it was taken down',
-      /Taken down/.test(c[0]) && /2 × Not a real jama'ah\nWrong or misleading location/.test(c[0]) && /Anonymous host|Hosted by|Verified/.test(c[0]),
+      /Taken down/.test(c[0]) && /2 × Not a real jama'ah\nWrong or misleading location/.test(c[0]) && /Host not verified|Hosted by|Verified host/.test(c[0]),
       c,
     );
     check('with its photo', await t.ev(`!!${top}.querySelector('li img')`));

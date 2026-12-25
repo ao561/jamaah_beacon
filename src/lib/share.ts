@@ -1,26 +1,25 @@
 import { SALAH_LABELS, startLabel } from './config';
 import { formatWhen } from './time';
 import type { Prayer } from './types';
-import { BEACON_PARAM, REPORTS_PARAM } from './url';
+import { BEACON_PARAM, REPORTS_PARAM, SERIES_PARAM } from './url';
 
-export function beaconUrl(id: string): string {
-  const url = new URL(window.location.origin + window.location.pathname);
-  url.searchParams.set(BEACON_PARAM, id);
+type Linked = Pick<Prayer, 'id' | 'regular_id' | 'repeat_days'>;
+
+/** The app's address, with whatever else is in it, pointing at this beacon or at none. */
+export function beaconUrl(beacon: Linked | null): string {
+  const url = new URL(window.location.href);
+  for (const name of [BEACON_PARAM, SERIES_PARAM, REPORTS_PARAM]) url.searchParams.delete(name);
+  if (beacon) url.searchParams.set(BEACON_PARAM, beacon.id);
+  if (beacon?.regular_id && beacon.repeat_days?.length) url.searchParams.set(SERIES_PARAM, beacon.regular_id);
   return url.toString();
 }
 
 /** Keeps the address bar pointing at the open beacon, so it can be copied as-is. */
-export function syncBeaconUrl(id: string | null): void {
-  const url = new URL(window.location.href);
-  if (id) url.searchParams.set(BEACON_PARAM, id);
-  else url.searchParams.delete(BEACON_PARAM);
-  url.searchParams.delete(REPORTS_PARAM);
-  window.history.replaceState(null, '', url);
-}
+export const syncBeaconUrl = (beacon: Linked | null) => window.history.replaceState(null, '', beaconUrl(beacon));
 
 /** Opens the native share sheet, falling back to copying the link. */
 export async function shareBeacon(beacon: Prayer): Promise<'shared' | 'copied' | 'dismissed'> {
-  const url = beaconUrl(beacon.id);
+  const url = beaconUrl(beacon);
   const text = `${SALAH_LABELS[beacon.salah_name]} jama'ah at ${beacon.location_name}, ${startLabel(beacon.salah_name).toLowerCase()} ${formatWhen(beacon.iqamah_time)}.`;
 
   if (navigator.share) {

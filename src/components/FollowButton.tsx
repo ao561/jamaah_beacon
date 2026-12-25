@@ -3,10 +3,15 @@ import { useState } from 'react';
 import { useKept } from '../hooks/useKept';
 import { follow, follows, followsAnnounced, MAX_FOLLOWS, unfollow } from '../lib/follows';
 import { pushOffered } from '../lib/pushState';
-import type { Beacon } from '../lib/types';
+import type { Prayer } from '../lib/types';
+
+interface Props {
+  beacon: Pick<Prayer, 'regular_id' | 'repeat_days' | 'salah_name' | 'location_name'>;
+  onNotifications: () => void;
+}
 
 /** For a regular jama'ah. It isn't a +1, so it's quieter than "Count me in". */
-export function FollowButton({ beacon, onNotifications }: { beacon: Beacon; onNotifications: () => void }) {
+export function FollowButton({ beacon, onNotifications }: Props) {
   const { items } = useKept(follows);
   const [full, setFull] = useState(false);
   const following = items.some((f) => f.id === beacon.regular_id);

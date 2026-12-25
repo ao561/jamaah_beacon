@@ -80,7 +80,7 @@ function SignedOut({ notify }: { notify: Props['notify'] }) {
     <div className="space-y-4">
       <ul className="space-y-2.5">
         <Benefit icon={<CalendarClock className="size-5" />}>Manage what you host from any device</Benefit>
-        <Benefit icon={<BadgeCheck className="size-5" />}>A verified badge and your name on beacons you host</Benefit>
+        <Benefit icon={<BadgeCheck className="size-5" />}>A verified badge and your name on jama'ahs you host</Benefit>
         <Benefit icon={<ShieldCheck className="size-5" />}>Everything still works without an account</Benefit>
       </ul>
 
@@ -202,7 +202,7 @@ function SignedIn({ auth, onOpenMine, onOpenReports, onClose, notify }: Omit<Pro
     setSaving(true);
     try {
       await auth.updateProfile(name.trim() || null, showName);
-      notify('success', 'Saved. Your beacons show the new name.');
+      notify('success', "Saved. Your jama'ahs show the new name.");
     } catch (err) {
       notify('error', errorText(err));
     } finally {
@@ -242,7 +242,7 @@ function SignedIn({ auth, onOpenMine, onOpenReports, onClose, notify }: Omit<Pro
 
       <form onSubmit={save} className={`${CARD} space-y-3 p-4`}>
         <label className="block">
-          <span className="font-semibold">Name on beacons you host</span>
+          <span className="font-semibold">Name on jama'ahs you host</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -259,7 +259,7 @@ function SignedIn({ auth, onOpenMine, onOpenReports, onClose, notify }: Omit<Pro
             onChange={(e) => setShowName(e.target.checked)}
             className="size-6 shrink-0 accent-brand"
           />
-          Show my name (otherwise beacons just say "Verified host")
+          Show my name (otherwise people just see "Verified host")
         </label>
         <button
           type="submit"
@@ -310,14 +310,14 @@ function PrivacyNotice() {
         </p>
         <p>
           <strong>With an account</strong> we store your email (to sign you in), the display name you choose, and which
-          beacons you host or join. Places you save and jama'ahs you follow are only stored if you choose to keep them with your account. Because these are prayer gatherings, this can reveal your religion, which is
+          jama'ahs you host or join. Places you save and jama'ahs you follow are only stored if you choose to keep them with your account. Because these are prayer gatherings, this can reveal your religion, which is
           special-category data. We only process it with your explicit consent, given when you sign in.
         </p>
         <p>
           Only your display name (if you choose to show it) is ever public. Who hosted or joined a beacon is never shown
-          to other users. Beacons and the links to them are deleted about a day after they end. Regular spots you set up
+          to other users. Jama'ahs and the links to them are deleted about a day after they end. Regular spots you set up
           are kept until you stop them, or until nobody joins for 30 days. You can delete your account at any time from
-          this screen, which removes your email, name and all links to beacons.
+          this screen, which removes your email, name and all links to jama'ahs.
         </p>
         <p>Data is stored with Supabase, our database provider. We don't use tracking cookies or sell data.</p>
         <p>

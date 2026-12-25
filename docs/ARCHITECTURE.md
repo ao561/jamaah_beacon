@@ -55,6 +55,8 @@ Only the display name is ever public. Emails stay in `auth.users`. `delete_my_ac
 
 **Nearby.** The count, list and empty message cover 2 km around the person, widening to 5, 10 or 25 km until there are at least 3 beacons. If the map has been moved somewhere else, they cover that place instead. Choosing a distance in the filters fixes it. The other filters (prayer, sisters' space, wudu, verified hosts) also apply to the map. They all run on the device and are forgotten when the app closes.
 
+**Shared links.** `/?b=<id>` opens one jama'ah, wherever it is. Links to a regular one also carry its series (`&s=<id>`), because each day's is deleted about a day after it starts. When the jama'ah is over, [`EndedSheet`](../src/components/EndedSheet.tsx) asks `old_link` ([`0019`](../supabase/migrations/0019_old_links.sql)) what it was, and shows when the series is next on or what's on around there. Ones taken down after reports are treated as if they never existed.
+
 **Place search.** [`src/lib/geocode.ts`](../src/lib/geocode.ts) looks places up with MapTiler, straight from the device. Each search is two requests: one for towns and cities anywhere, and one for places, addresses and postcodes around the map, whose centre is only sent to the nearest 10 km or so. It waits for 3 letters and a pause in typing. The place then stands in for the person's location in "nearby", and is where a new beacon's pin starts.
 
 **Location.** Nobody is asked for their location until they tap "Use my location", on the welcome screen or later. Choosing "Look around first" is remembered on the device.
