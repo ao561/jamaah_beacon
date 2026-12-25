@@ -3,8 +3,8 @@
 Unit tests sit next to the code they cover (`*.test.ts`) and run with `npm test`. The checks here cover what those can't: the rules in Postgres, and the app as someone uses it.
 
 ```bash
-npm run test:db         # about 15 seconds
-npm run test:browser    # about 2 minutes; needs Google Chrome
+npm run test:db         # about 30 seconds
+npm run test:browser    # about 3 minutes; needs Google Chrome
 npm run test:browser -- following    # only the ones with "following" in the name
 ```
 

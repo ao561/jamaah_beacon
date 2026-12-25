@@ -24,7 +24,7 @@ Muslims pray five times a day, ideally together, but away from a mosque it's har
 - **Get notified.** Reminders, changes and cancellations arrive as push notifications, sent within seconds and with quiet hours. Follow a regular jama'ah, or get short updates from the host such as "Use the side entrance".
 - **Useful when nothing's on.** It has about 1,400 UK mosques, daily prayer times using 12 calculation methods, place search, and a live qibla compass.
 - **Works on weak signal.** It opens instantly on repeat visits, and offline it shows the last known jama'ahs.
-- **Safe by design.** Reported jama'ahs and updates disappear, and contact details and links are refused in host updates.
+- **Looked after.** Reported jama'ahs and updates disappear by themselves. Whoever runs the app gets a notification, and can take them down, put them back or keep them up. Contact details and links are refused in host updates.
 
 ## Engineering highlights
 
@@ -91,13 +91,13 @@ npm install
 npm run dev
 ```
 
-With no keys it runs in **demo mode**, with sample jama'ahs in central London held in memory. [docs/SETUP.md](docs/SETUP.md) covers connecting your own Supabase project, maps, sign-in and notifications.
+With no keys it runs in **demo mode**, with sample jama'ahs in central London held in memory. [docs/SETUP.md](docs/SETUP.md) covers connecting your own Supabase project, maps, sign-in, notifications and looking after reports.
 
 | Command | What it does |
 | --- | --- |
 | `npm test` | Unit tests |
-| `npm run test:db` | Database checks, about 15 seconds |
-| `npm run test:browser` | Browser checks, about 2 minutes; needs Google Chrome |
+| `npm run test:db` | Database checks, about 30 seconds |
+| `npm run test:browser` | Browser checks, about 3 minutes; needs Google Chrome |
 | `npm run bench` | Speed benchmark |
 | `npm run build` | Type check, unit tests and production build |
 

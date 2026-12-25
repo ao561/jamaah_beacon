@@ -166,7 +166,7 @@ Limits as published in December 2026. Check usage monthly, and weekly once anyth
 | Supabase data | 5 GB sent a month, 500 MB stored | Loading beacons and photos | See Supabase's billing page |
 | Supabase activity | Paused after a week without use | | The app can't load anything until it's resumed |
 | Supabase Edge Functions | 500,000 calls a month | Sending notifications: only when something is due, and at most one every 10 seconds, about 268,000 a month | Notifications stop until next month; the app isn't affected |
-| Vercel | 100 GB and 1 million requests a month | About 250 KB for a first visit, almost nothing after | See Vercel's usage page |
+| Vercel | 100 GB and 1 million requests a month | About 270 KB for a first visit, almost nothing after | See Vercel's usage page |
 | Sentry | 5,000 errors a month | Crashes | Later reports are dropped |
 
 **Maps.** Assuming 12 to 50 map images a visit, CARTO's non-commercial allowance covers at least 100,000 visits a month, against 2,000 to 6,000 on MapTiler alone. CARTO's [terms](https://carto.com/legal/basemap-terms/) count an app as commercial if it charges, earns money (ads included) or is run by a business. If that changes, tell them. They can also withdraw free access at any time without notice, which is why MapTiler stays set up. If both fall through, [OpenFreeMap](https://openfreemap.org) has no limits, but needs a much larger map library.
