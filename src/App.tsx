@@ -51,7 +51,7 @@ import { coveredMap, DETAILS_CARD_QUERY, PANEL_QUERY, sheetHeights, visibleCentr
 import { hideShell } from './lib/shell';
 import { comesUpAt, dayName, formatWhen, getStatus, isLater, statusMoments } from './lib/time';
 import type { Beacon, Coords, Prayer, PrayerChanges } from './lib/types';
-import { beaconIdFromUrl } from './lib/url';
+import { beaconIdFromUrl, reportsInUrl } from './lib/url';
 
 // Everything the first screen doesn't show is downloaded when it's opened.
 const AccountSheet = lazyPart(() => import('./components/AccountSheet').then((m) => m.AccountSheet));
@@ -65,6 +65,7 @@ const NotificationsSheet = lazyPart(() => import('./components/NotificationsShee
 const PushNudge = lazyPart(() => import('./components/PushNudge').then((m) => m.PushNudge));
 const PlacesSheet = lazyPart(() => import('./components/PlacesSheet').then((m) => m.PlacesSheet));
 const PrayerTimesSheet = lazyPart(() => import('./components/PrayerTimesSheet').then((m) => m.PrayerTimesSheet));
+const ReportsSheet = lazyPart(() => import('./components/ReportsSheet').then((m) => m.ReportsSheet));
 const SearchSheet = lazyPart(() => import('./components/SearchSheet').then((m) => m.SearchSheet));
 const Welcome = lazyPart(() => import('./components/Welcome').then((m) => m.Welcome));
 
@@ -157,7 +158,9 @@ export default function App() {
 
   const geo = useGeolocation(locationAllowed);
   const auth = useAuth();
-  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | 'filters' | 'search' | 'times' | 'notifications' | 'places' | null>(null);
+  const [panel, setPanel] = useState<'account' | 'mine' | 'help' | 'filters' | 'search' | 'times' | 'notifications' | 'places' | 'reports' | null>(() =>
+    reportsInUrl() ? 'reports' : null,
+  );
   const theme = useTheme();
   const online = useOnline();
   const panelLayout = useMedia(PANEL_QUERY);
@@ -426,6 +429,7 @@ export default function App() {
     }
   }, [map, loadState, live, focusBeacon, centreBeside, notify, geo.coords]);
 
+  const openReports = useEvent(() => openPanel('reports'));
   // A notification was tapped while the app was open.
   const openFromNotification = useEvent(async (id: string) => {
     try {
@@ -445,10 +449,11 @@ export default function App() {
     if (!('serviceWorker' in navigator)) return;
     const onMessage = ({ data }: MessageEvent<{ type?: string; id?: string | null }>) => {
       if (data?.type === 'open-beacon' && data.id) void openFromNotification(data.id);
+      if (data?.type === 'open-reports') openReports();
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
-  }, [openFromNotification]);
+  }, [openFromNotification, openReports]);
 
   useEffect(() => {
     if (pushStored()) whenIdle(() => void syncPush());
@@ -1034,6 +1039,7 @@ export default function App() {
           auth={auth}
           onClose={closePanel}
           onOpenMine={() => setPanel('mine')}
+          onOpenReports={openReports}
           notify={notify}
         />
       )}
@@ -1065,6 +1071,9 @@ export default function App() {
         <PlacesSheet userId={auth.userId} offline={!online} onSignIn={accountsAvailable ? openAccount : undefined} onClose={closePlaces} />
       )}
       {panel === 'notifications' && <NotificationsSheet offline={!online} onClose={closePanel} notify={notify} />}
+      {panel === 'reports' && (
+        <ReportsSheet userId={auth.userId} onSignIn={openAccount} onNotifications={() => setPanel('notifications')} onClose={closePanel} notify={notify} />
+      )}
       {panel === 'help' && <HelpSheet onClose={closePanel} notifications={pushOffered()} onTrial={pushInTrial ? startTrial : undefined} />}
       {welcomeOpen && <Welcome onDone={finishWelcome} />}
 

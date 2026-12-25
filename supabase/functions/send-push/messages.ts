@@ -19,8 +19,11 @@ export interface SeriesFacts {
 /** A row from the database's claim_push. */
 export interface Claimed {
   id: number;
-  /** on: one they follow is on later. series, ended: about all of its days. update: words from the host. */
-  kind: 'reminder' | 'changed' | 'cancelled' | 'joined' | 'on' | 'series' | 'ended' | 'update';
+  /**
+   * on: one they follow is on later. series, ended: about all of its days. update: words from the host.
+   * restored: taken down after reports, then put back. report: only for whoever looks after the app.
+   */
+  kind: 'reminder' | 'changed' | 'cancelled' | 'joined' | 'on' | 'series' | 'ended' | 'update' | 'restored' | 'report';
   /** For series and ended, the series. */
   prayer_id: string;
   details: Partial<BeaconFacts & SeriesFacts> & {
@@ -32,8 +35,14 @@ export interface Claimed {
     update_id?: string;
     /** cancelled, ended: taken down after reports. */
     reported?: boolean;
-    /** cancelled: who this is for. */
+    /** cancelled, restored: who this is for. */
     role?: 'host' | 'attendee' | 'follower';
+    /** report: why, how many so far, whether that took it down, and whether it had been looked at and kept. */
+    about?: 'update';
+    reason?: string;
+    count?: number;
+    hidden?: boolean;
+    kept?: boolean;
   };
   expires_at: string;
   endpoint: string;
@@ -57,6 +66,13 @@ export interface Message {
 
 const names: Record<string, string> = { Jumuah: "Jumu'ah" };
 
+/** The app's choices, in lib/reports.ts. */
+const REASONS: Record<string, string> = {
+  not_real: "Not a real jama'ah",
+  wrong_location: 'Wrong or misleading location',
+  inappropriate: 'Inappropriate content',
+};
+
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** "every Friday", "every Monday and Wednesday". */
@@ -73,13 +89,13 @@ function clock(iso: string, timeZone: string, now: number): string {
   const day = (at: number) => new Date(at).toLocaleDateString('en-CA', { timeZone });
   const at = Date.parse(iso);
   const time = new Date(at).toLocaleTimeString('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' });
-  return day(at) === day(now) ? time : `${time} tomorrow`;
+  return day(at) <= day(now) ? time : `${time} tomorrow`;
 }
 
 /** Null when there's nothing left worth saying, such as a time that was changed and changed back. */
 export function write(m: Claimed, now = Date.now()): Message | null {
   if (m.kind === 'series' || m.kind === 'ended') return writeSeries(m, now);
-  const facts = m.kind === 'cancelled' ? (m.details as BeaconFacts) : m.beacon;
+  const facts = m.kind === 'cancelled' || m.kind === 'report' ? (m.details as BeaconFacts) : m.beacon;
   if (!facts) return null;
   const salah = names[facts.salah_name] ?? facts.salah_name;
   const at = clock(facts.iqamah_time, m.timezone, now);
@@ -88,7 +104,14 @@ export function write(m: Claimed, now = Date.now()): Message | null {
   const say = (title: string, body: string, discreet: string): Message => ({
     ...(hidden ? { title: discreet, body: 'Open to see the details.' } : { title, body }),
     // Each update is its own, so that it doesn't take a reminder's place.
-    tag: m.kind === 'joined' ? `${m.prayer_id}-joins` : m.kind === 'update' ? `${m.details.update_id}-update` : m.prayer_id,
+    tag:
+      m.kind === 'joined'
+        ? `${m.prayer_id}-joins`
+        : m.kind === 'update'
+          ? `${m.details.update_id}-update`
+          : m.kind === 'report'
+            ? `${m.prayer_id}-report`
+            : m.prayer_id,
   });
 
   switch (m.kind) {
@@ -116,12 +139,29 @@ export function write(m: Claimed, now = Date.now()): Message | null {
       }
       if (!m.details.reported) return say(`Cancelled: ${salah} at ${at}`, place, "One you joined is cancelled");
       return m.details.role === 'host'
-        ? say(`Your ${salah} jama'ah was taken down`, `Several people reported ${place}, ${at}.`, 'One you host was taken down')
+        ? say(`Your ${salah} jama'ah was taken down`, `The one at ${place}, ${at}, was reported.`, 'One you host was taken down')
         : say(
             `Taken down: ${salah} at ${at}`,
-            `People reported a problem with ${place}. Don't rely on it.`,
+            `A problem was reported with ${place}. Don't rely on it.`,
             `One you ${m.details.role === 'follower' ? 'follow' : 'joined'} was taken down`,
           );
+    case 'restored':
+      return m.details.role === 'host'
+        ? say(`Your ${salah} jama'ah is back up`, `The one at ${place}, ${at}, has been checked.`, 'One you host is back up')
+        : say(
+            `Back on: ${salah} at ${at}`,
+            `${place} was taken down after reports. It's been checked, and it's going ahead.`,
+            `One you ${m.details.role === 'follower' ? 'follow' : 'joined'} is back on`,
+          );
+    case 'report': {
+      const { about, reason = '', count, hidden: down, kept } = m.details;
+      const discreet = down ? 'Something was taken down' : 'Something was reported';
+      if (about === 'update') {
+        return say(`${down ? 'Update taken down' : 'Update reported'}: ${salah} at ${at}`, `${place}. Open to read what its host wrote.`, discreet);
+      }
+      if (down) return say(`Taken down: ${salah} at ${at}`, `${place}. ${count} reports, the last: ${REASONS[reason]}. Open to check it.`, discreet);
+      return say(`Reported: ${salah} at ${at}`, `${place}. ${REASONS[reason]}.${kept ? " You've kept it up, so it stays." : ''}`, discreet);
+    }
     case 'joined': {
       const total = m.beacon!.attendee_count;
       const more = total - (m.details.from_count ?? total);
@@ -147,7 +187,7 @@ function writeSeries(m: Claimed, now: number): Message | null {
   const next = m.beacon && clock(m.beacon.iqamah_time, m.timezone, now);
 
   if (m.kind === 'ended') {
-    if (m.details.reported) return say(`${salah} was taken down`, `People reported a problem with ${place}. Don't rely on it.`, 'One you follow was taken down');
+    if (m.details.reported) return say(`${salah} was taken down`, `A problem was reported with ${place}. Don't rely on it.`, 'One you follow was taken down');
     if (next) return say(`${salah} is ending`, `The last one is at ${next}, ${place}.`, 'One you follow is ending');
     return say(`${salah} has ended`, `It was ${often} at ${time}, ${place}.`, 'One you follow has ended');
   }

@@ -105,7 +105,7 @@ describe('write, for people who follow', () => {
     const ended = (more: Partial<Claimed> = {}, details = {}) => row('ended', { details: { ...friday, days: [3, 1], ...details }, beacon: null, ...more });
     expect(say(ended())).toBe("Jumu'ah has ended | It was every Monday and Wednesday at 13:15, Library.");
     expect(say(ended({ beacon: next }))).toBe("Jumu'ah is ending | The last one is at 13:15 tomorrow, Library.");
-    expect(say(ended({}, { reported: true }))).toBe("Jumu'ah was taken down | People reported a problem with Library. Don't rely on it.");
+    expect(say(ended({}, { reported: true }))).toBe("Jumu'ah was taken down | A problem was reported with Library. Don't rely on it.");
   });
 
   it('hides details', () => {
@@ -129,5 +129,44 @@ describe('write, for updates from hosts', () => {
 
   it('hides details', () => {
     expect(say(update({ hide_details: true }))).toBe('An update from a host | Open to see the details.');
+  });
+});
+
+describe('write, for whoever looks after the app', () => {
+  const report = (details: Claimed['details'] = {}, more: Partial<Claimed> = {}) =>
+    row('report', { beacon: null, details: { ...asr, reason: 'wrong_location', count: 1, hidden: false, kept: false, ...details }, ...more });
+
+  it('says what was reported, and why', () => {
+    expect(say(report())).toBe('Reported: Asr at 16:15 | Library, 2nd floor. Wrong or misleading location.');
+    expect(say(report({ kept: true }))).toMatch(/You've kept it up, so it stays\.$/);
+    expect(say(report({ hidden: true, count: 3, reason: 'not_real' }))).toBe(
+      "Taken down: Asr at 16:15 | Library, 2nd floor. 3 reports, the last: Not a real jama'ah. Open to check it.",
+    );
+    expect(say(report({ about: 'update', hidden: true }))).toBe('Update taken down: Asr at 16:15 | Library, 2nd floor. Open to read what its host wrote.');
+  });
+
+  it("doesn't take the place of a message about the jama'ah itself", () => {
+    expect(write(report(), NOW)?.tag).toBe('p1-report');
+  });
+
+  it("doesn't call yesterday's tomorrow's", () => {
+    expect(write(report(), Date.parse('2026-12-25T00:05:00Z'))?.title).toBe('Reported: Asr at 16:15');
+  });
+
+  it('hides details', () => {
+    for (const m of [report(), report({ hidden: true }), report({ about: 'update' })]) {
+      expect(say({ ...m, hide_details: true })).not.toMatch(/Asr|Library|16:|jama/i);
+    }
+  });
+});
+
+describe('write, when one is put back', () => {
+  it('tells its host and everyone else', () => {
+    expect(say(row('restored', { details: { role: 'host' } }))).toBe("Your Asr jama'ah is back up | The one at Library, 2nd floor, 16:15, has been checked.");
+    expect(say(row('restored', { details: { role: 'attendee' } }))).toMatch(/^Back on: Asr at 16:15 \| Library, 2nd floor was taken down after reports/);
+  });
+
+  it("says nothing if it's gone again", () => {
+    expect(say(row('restored', { beacon: null, details: { role: 'attendee' } }))).toBeNull();
   });
 });

@@ -97,8 +97,8 @@ async function openFrom(notification) {
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   const open = windows.find((w) => new URL(w.url).pathname === '/');
   if (!open) return self.clients.openWindow(path);
-  // Already open: ask it to show the beacon, so that nothing being typed is lost.
-  open.postMessage({ type: 'open-beacon', id: url.searchParams.get('b') });
+  // Already open: ask it to show the beacon or the reports, so that nothing being typed is lost.
+  open.postMessage(url.searchParams.has('reports') ? { type: 'open-reports' } : { type: 'open-beacon', id: url.searchParams.get('b') });
   return open.focus();
 }
 

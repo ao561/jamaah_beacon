@@ -192,17 +192,25 @@ try {
     await click('Fajr');
     const v = () => t.ev("document.querySelector('input[type=time]')?.value");
     const fajr = await v();
-    check('Fajr suggests a morning time', /^0[4-8]:/.test(fajr ?? ''), fajr);
-    check(
-      'and says which day',
-      await t.ev(`/${dayOf(fajr)}, in \\d+/i.test(document.querySelector('#time-day').textContent)`),
-      await t.ev("document.querySelector('#time-day')?.textContent"),
-    );
+    if (fajr) {
+      check('Fajr suggests a morning time', /^0[4-8]:/.test(fajr), fajr);
+      check(
+        'and says which day',
+        await t.ev(`/${dayOf(fajr)}, in \\d+/i.test(document.querySelector('#time-day').textContent)`),
+        await t.ev("document.querySelector('#time-day')?.textContent"),
+      );
+    } else {
+      // While it's Fajr there's no need to suggest a time, so it stays at "in 10 min".
+      const [, from, to] = (await t.ev(text)).match(/Fajr today: (\d\d:\d\d) – (\d\d:\d\d)/) ?? [];
+      const soon = new Date(Date.now() + 10 * 6e4).toTimeString().slice(0, 5);
+      check("no time is suggested for Fajr only while it's in", from <= soon && soon < to, [from, soon, to]);
+    }
     check('no warning', await t.ev(`!${text}.includes('Check your local')`));
     await t.shot(mode + '-host.png');
     await click('Isha');
     check('another prayer moves the time', (await v()) !== fajr, await v());
-    await click('Fajr');
+    // Whichever of the two isn't in yet has a time to change.
+    await click(fajr ? 'Fajr' : 'Isha');
     await setv('input[type=time]', '06:45');
     await click('Isha');
     check('a time they set is kept', (await v()) === '06:45', await v());

@@ -23,6 +23,16 @@ For production, add a free [CARTO basemaps](https://carto.com/basemaps/apikey) k
 
 Follow "To set them up" under [Notifications](ARCHITECTURE.md#features-in-detail) in the architecture notes.
 
+## Looking after reports
+
+Reports work by themselves, but you'll want to hear about them. Sign in to the app once, then add your account in the SQL editor:
+
+```sql
+insert into private.admins (user_id) select id from auth.users where email = 'you@example.com';
+```
+
+Open **Reports** from the account page on each phone that should be told, with notifications turned on. To stop, `delete from private.admins` for that account.
+
 ## Crash reports
 
 Set `VITE_SENTRY_DSN` to a [Sentry](https://sentry.io) project's DSN. Without it nothing is reported.

@@ -1,7 +1,7 @@
 // What this phone hosts and has joined, for "My jama'ahs". None of it needs an account.
 
 import type { MyJamaahs, RegularSummary } from './account';
-import { publicSelect } from './api';
+import { publicSelect, rpc } from './api';
 import { LOOKBACK_MINUTES } from './config';
 import { hasBackend } from './env';
 import { seriesNow } from './follows';
@@ -82,4 +82,12 @@ export function combine(
     joined: list(account?.joined, 'attendee'),
     regulars: byId(account?.regulars ?? [], here?.regulars ?? []),
   };
+}
+
+export async function getMyJamaahs(): Promise<MyJamaahs> {
+  return (await rpc<MyJamaahs | null>('my_jamaahs')) ?? { hosting: [], regulars: [], joined: [] };
+}
+
+export async function restartRegular(regularId: string): Promise<void> {
+  if (!(await rpc<boolean>('restart_regular_prayer', { regular_id: regularId }))) throw new Error("Couldn't restart it.");
 }

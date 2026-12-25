@@ -1,7 +1,8 @@
-import { BadgeCheck, CalendarClock, KeyRound, LoaderCircle, LogOut, Mail, ShieldCheck } from 'lucide-react';
+import { BadgeCheck, CalendarClock, Flag, KeyRound, LoaderCircle, LogOut, Mail, ShieldCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { AuthState } from '../hooks/useAuth';
-import { deleteAccount, emailSignInEnabled, sendSignInEmail, signInWithGoogle, signOut, verifyEmailCode } from '../lib/account';
+import { isAdmin } from '../lib/admin';
+import { deleteAccount, emailSignInEnabled, sendSignInEmail, signInWithGoogle, signOut, verifyEmailCode } from '../lib/signIn';
 import { BottomSheet } from './BottomSheet';
 import { Callout, CARD, INPUT, PRIMARY, SECONDARY, SheetHeader } from './ui';
 
@@ -10,6 +11,7 @@ interface Props {
   auth: AuthState;
   onClose: () => void;
   onOpenMine: () => void;
+  onOpenReports: () => void;
   notify: (tone: 'success' | 'error', text: string) => void;
 }
 
@@ -18,14 +20,14 @@ const errorText = (err: unknown) =>
     ? err.message
     : 'Something went wrong. Please try again.';
 
-export function AccountSheet({ open, auth, onClose, onOpenMine, notify }: Props) {
+export function AccountSheet({ open, auth, onClose, onOpenMine, onOpenReports, notify }: Props) {
   return (
     <BottomSheet open={open} onClose={onClose} labelledBy="account-title">
       <div className="space-y-5">
         <SheetHeader id="account-title" title={auth.userId ? 'Your account' : 'Sign in (optional)'} onClose={onClose} />
         {/* Remount on sign-in/out so form state doesn't leak between the two views. */}
         {auth.userId ? (
-          <SignedIn key={auth.userId} auth={auth} onOpenMine={onOpenMine} onClose={onClose} notify={notify} />
+          <SignedIn key={auth.userId} auth={auth} onOpenMine={onOpenMine} onOpenReports={onOpenReports} onClose={onClose} notify={notify} />
         ) : (
           <SignedOut notify={notify} />
         )}
@@ -172,11 +174,15 @@ function SignedOut({ notify }: { notify: Props['notify'] }) {
   );
 }
 
-function SignedIn({ auth, onOpenMine, onClose, notify }: Omit<Props, 'open'>) {
+function SignedIn({ auth, onOpenMine, onOpenReports, onClose, notify }: Omit<Props, 'open'>) {
   const [name, setName] = useState(auth.profile?.display_name ?? '');
   const [showName, setShowName] = useState(auth.profile?.show_name ?? true);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    isAdmin().then(setAdmin, (err) => console.warn('Not known whether this is an admin', err));
+  }, []);
 
   // The profile arrives just after sign-in; fill the form when it does.
   useEffect(() => {
@@ -228,6 +234,11 @@ function SignedIn({ auth, onOpenMine, onClose, notify }: Omit<Props, 'open'>) {
       >
         <CalendarClock className="size-5" /> My jama'ahs
       </button>
+      {admin && (
+        <button type="button" onClick={onOpenReports} className={SECONDARY}>
+          <Flag className="size-4" /> Reports
+        </button>
+      )}
 
       <form onSubmit={save} className={`${CARD} space-y-3 p-4`}>
         <label className="block">

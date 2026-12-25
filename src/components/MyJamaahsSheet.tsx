@@ -1,9 +1,9 @@
 import { Bookmark, ChevronRight, LoaderCircle, Repeat, RotateCcw } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useEvent } from '../hooks/useEvent';
-import { getMyJamaahs, restartRegular, type MyJamaahs, type RegularSummary } from '../lib/account';
+import type { MyJamaahs, RegularSummary } from '../lib/account';
 import { SALAH_LABELS } from '../lib/config';
-import { combine, lookUpMine, type MineHere } from '../lib/mine';
+import { combine, getMyJamaahs, lookUpMine, restartRegular, type MineHere } from '../lib/mine';
 import { dayName, formatClock, formatDays, getStatus } from '../lib/time';
 import type { Prayer, SalahName } from '../lib/types';
 import { BottomSheet } from './BottomSheet';

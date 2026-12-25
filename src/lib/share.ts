@@ -1,7 +1,7 @@
 import { SALAH_LABELS, startLabel } from './config';
 import { formatWhen } from './time';
 import type { Prayer } from './types';
-import { BEACON_PARAM } from './url';
+import { BEACON_PARAM, REPORTS_PARAM } from './url';
 
 export function beaconUrl(id: string): string {
   const url = new URL(window.location.origin + window.location.pathname);
@@ -14,6 +14,7 @@ export function syncBeaconUrl(id: string | null): void {
   const url = new URL(window.location.href);
   if (id) url.searchParams.set(BEACON_PARAM, id);
   else url.searchParams.delete(BEACON_PARAM);
+  url.searchParams.delete(REPORTS_PARAM);
   window.history.replaceState(null, '', url);
 }
 

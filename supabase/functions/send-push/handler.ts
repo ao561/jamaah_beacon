@@ -48,7 +48,7 @@ export function createHandler(settings: Settings, send: typeof fetch = fetch) {
     if (!message) return 'drop';
 
     const about = m.kind === 'series' || m.kind === 'ended' ? m.beacon?.id : m.prayer_id;
-    const navigate = about ? `${appUrl}/?b=${about}` : `${appUrl}/`;
+    const navigate = m.kind === 'report' ? `${appUrl}/?reports` : about ? `${appUrl}/?b=${about}` : `${appUrl}/`;
     // Laid out so that newer iPhones can show it by themselves ("declarative web push"). Everywhere
     // else the app's service worker reads the same thing.
     const payload = JSON.stringify({
@@ -70,7 +70,7 @@ export function createHandler(settings: Settings, send: typeof fetch = fetch) {
           // Anything less can wait until the phone is next picked up.
           urgency: 'high',
           // Replaces an older one still on its way. At most 32 characters, which is an id without its dashes.
-          topic: `${message.tag.endsWith('-joins') ? 'j' : ''}${(m.kind === 'update' ? m.details.update_id! : m.prayer_id).replaceAll('-', '')}`.slice(0, 32),
+          topic: `${message.tag.endsWith('-joins') ? 'j' : m.kind === 'report' ? 'r' : ''}${(m.kind === 'update' ? m.details.update_id! : m.prayer_id).replaceAll('-', '')}`.slice(0, 32),
         },
         body: await encrypt(payload, m),
         redirect: 'manual',

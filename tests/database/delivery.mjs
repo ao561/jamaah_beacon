@@ -219,3 +219,31 @@ check('and then that is off', /^No Dhuhr/.test(g[1][0]?.[0]), g[1]);
     g,
   );
 }
+{
+  // Someone who looks after the app, on the phone called guest.
+  const admin = '00000000-0000-4000-8000-00000000000a';
+  await query('insert into auth.users values ($1)', [admin]);
+  await query('insert into private.admins (user_id) values ($1)', [admin]);
+  await db.exec(`set test.uid='${admin}'`);
+  await save(A);
+  await db.exec("set test.uid=''");
+  const e = await create(60);
+  await go();
+  urls();
+  const report = async (device) => {
+    await resetLimits();
+    await query('select report_prayer($1,$2,$3)', [e.prayer.id, 'device-' + device, 'inappropriate']);
+    await go();
+    return urls();
+  };
+  g = await report('one');
+  check(
+    'a report arrives, on that phone only',
+    g[1].length === 1 && /^Reported: Asr at /.test(g[1][0][0]) && /Inappropriate content/.test(g[1][0][1]) && !g[0].length && !g[2].length,
+    g,
+  );
+  check('and opens the reports', g[1][0][2] === 'https://app.test/?reports', g[1]);
+  await report('two');
+  g = await report('three');
+  check('then that it was taken down', g[1].length === 1 && /^Taken down: Asr/.test(g[1][0][0]) && /3 reports/.test(g[1][0][1]), g);
+}

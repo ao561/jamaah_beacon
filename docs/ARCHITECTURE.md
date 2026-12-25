@@ -12,10 +12,11 @@ Jama'ah Beacon is a single-page React app with no server of its own. Vite builds
 | Pins and grouping | [`src/components/MapView.tsx`](../src/components/MapView.tsx), [`src/lib/cluster.ts`](../src/lib/cluster.ts) |
 | Opening fast and offline | [`service-worker.js`](../service-worker.js), [`src/early.ts`](../src/early.ts), [`src/lib/lastSeen.ts`](../src/lib/lastSeen.ts), [`vite.config.ts`](../vite.config.ts) |
 | Host and attendee tokens in `localStorage` | [`src/lib/memberships.ts`](../src/lib/memberships.ts) |
-| Sign-in and account helpers | [`src/lib/session.ts`](../src/lib/session.ts), [`src/lib/account.ts`](../src/lib/account.ts), [`src/hooks/useAuth.ts`](../src/hooks/useAuth.ts) |
+| Sign-in and account helpers | [`src/lib/session.ts`](../src/lib/session.ts), [`src/lib/account.ts`](../src/lib/account.ts), [`src/lib/signIn.ts`](../src/lib/signIn.ts), [`src/hooks/useAuth.ts`](../src/hooks/useAuth.ts) |
 | Share links (`?b=<id>`), share sheet, clipboard fallback | [`src/lib/share.ts`](../src/lib/share.ts) |
 | Prayer-time suggestions and warnings | [`src/lib/prayerTimes.ts`](../src/lib/prayerTimes.ts), [`src/lib/prayerSettings.ts`](../src/lib/prayerSettings.ts) |
 | Qibla bearing and live compass | [`src/lib/qibla.ts`](../src/lib/qibla.ts), [`src/hooks/useCompass.ts`](../src/hooks/useCompass.ts) |
+| What admins see and do about reports | [`src/lib/admin.ts`](../src/lib/admin.ts) |
 | Device id and locally hidden (reported) beacons | [`src/lib/reports.ts`](../src/lib/reports.ts) |
 | Status rules and countdown formatting | [`src/lib/time.ts`](../src/lib/time.ts) |
 | Tunable windows, fallback centre | [`src/lib/config.ts`](../src/lib/config.ts) |
@@ -84,7 +85,12 @@ The host can change one day (`update_prayer`) or that day and every one after (`
 
 **Updates from hosts.** Up to 5 short messages per beacon, 2 minutes apart ([`0014`](../supabase/migrations/0014_host_updates.sql)). `send_update` refuses links, email addresses and phone numbers, and queues a notification for people who joined, not for followers. The words are read when a notification is sent, so one that's deleted or reported first never goes. Two devices' reports hide an update and stop that host sending more for that beacon. `prayers.updates_changed_at` tells open apps when to call `get_updates`, in the same way as `photo_updated_at`.
 
-**Reports.** The reporter stops seeing the beacon immediately. Once 3 different devices report it, `hidden_at` is set and it disappears for everyone.
+**Reports.** The reporter stops seeing the beacon immediately. Once 3 different devices report it, `hidden_at` is set and it disappears for everyone, along with the rest of its series. That works with nobody watching. [`0018`](../supabase/migrations/0018_report_notifications.sql) adds people who are:
+
+- **Admins** are accounts listed in `private.admins`, which can only be changed in the SQL editor. Every function they use checks `auth.uid()` against it, so the app showing or hiding a button isn't what protects anything.
+- **Who's told.** A phone is linked (`push_devices.admin_id`) when it saves its notification choices while an admin is signed in, and unlinked when it saves them without. `report_prayer` and `report_update` queue a `report` message for linked phones only. It says what and why, never who.
+- **The Reports page** (`/?reports`, or from the account page) lists what's been reported, and can take it down or put it back. Putting it back also restarts its series and tells people who'd heard it was off. Until then its host can't restart it.
+- **Kept ones.** Device ids can be made up, so one person could send three reports. Once an admin has kept or put back a beacon, reports only notify, unless its host has changed it since.
 
 ## Features in detail
 
