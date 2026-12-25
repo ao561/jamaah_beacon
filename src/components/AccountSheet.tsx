@@ -305,7 +305,7 @@ function PrivacyNotice() {
       <summary className="flex min-h-12 cursor-pointer items-center font-semibold text-ink">Privacy notice</summary>
       <div className="space-y-2 pb-4">
         <p>
-          <strong>Without an account</strong> we store nothing about you, unless you turn on notifications. Beacons you host are
+          <strong>Without an account</strong> we store nothing about you, unless you turn on notifications. Jama'ahs you host are
           public until they end, and your device keeps a private key so you can manage them.
         </p>
         <p>
@@ -314,10 +314,10 @@ function PrivacyNotice() {
           special-category data. We only process it with your explicit consent, given when you sign in.
         </p>
         <p>
-          Only your display name (if you choose to show it) is ever public. Who hosted or joined a beacon is never shown
+          Only your display name (if you choose to show it) is ever public. Who hosted or joined a jama'ah is never shown
           to other users. Jama'ahs and the links to them are deleted about a day after they end. Regular spots you set up
           are kept until you stop them, or until nobody joins for 30 days. You can delete your account at any time from
-          this screen, which removes your email, name and all links to jama'ahs.
+          this screen, which removes your email, name and all links to jama'ahs. Weekly backups are deleted after about 4 weeks.
         </p>
         <p>Data is stored with Supabase, our database provider. We don't use tracking cookies or sell data.</p>
         <p>

@@ -65,7 +65,7 @@ try {
       check('fully open too', (await inReach(t, 'Share')) === true);
       await t.ev("document.querySelector('.sheet-scroll:has(#beacon-title)').scrollTo(0,99999)");
       await sleep(300);
-      check('and the end of the details clears it', (await inReach(t, 'Report this beacon')) === true, await inReach(t, 'Report this beacon'));
+      check('and the end of the details clears it', (await inReach(t, "Report this jama'ah")) === true, await inReach(t, "Report this jama'ah"));
       await t.shot('end.png');
       await t.ev(btn('All jama') + '.click()');
       await sleep(500);

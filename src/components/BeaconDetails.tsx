@@ -413,7 +413,7 @@ function ReportControl({ busy, onReport }: { busy: boolean; onReport: (reason: R
           onClick={() => setOpen(true)}
           className="flex items-center gap-1.5 h-11 rounded-full px-4 text-sm font-medium text-muted hover:bg-sand"
         >
-          <Flag className="size-3.5" /> Report this beacon
+          <Flag className="size-3.5" /> Report this jama'ah
         </button>
       </div>
     );

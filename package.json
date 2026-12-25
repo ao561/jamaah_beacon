@@ -12,7 +12,8 @@
     "test:db": "node tests/run.mjs database",
     "test:browser": "node tests/run.mjs browser",
     "bench": "node bench/measure.mjs load && node bench/measure.mjs smooth",
-    "mosques": "node scripts/mosques.mjs"
+    "mosques": "node scripts/mosques.mjs",
+    "backup": "node scripts/backup.mjs"
   },
   "dependencies": {
     "@photostructure/tz-lookup": "^11.7.0",

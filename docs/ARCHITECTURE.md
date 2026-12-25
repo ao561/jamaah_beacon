@@ -45,6 +45,8 @@ The anon role can only `select` from `prayers`. Every write goes through `securi
 
 Only the display name is ever public. Emails stay in `auth.users`. `delete_my_account()` removes the user, their profile and all links; their +1s remain as anonymous counts.
 
+**Backups.** [`scripts/backup.mjs`](../scripts/backup.mjs) copies the longer-lived tables to a Mac every week; see [Backups](SETUP.md#backups).
+
 ## Lifecycle
 
 **Visibility windows.** Clients fetch beacons whose start time is between 45 minutes ago and 24 hours ahead. The app opens on the next 2 hours, so what's on now and soon isn't crowded out; the rest is under *Later*, grouped into today and tomorrow. The switch changes the map as well as the list. A beacon shows as *Upcoming* before its start and *Praying now* afterwards. Its marker hides 10 minutes after the start, or 40 minutes for Jumu'ah, to cover the khutbah.

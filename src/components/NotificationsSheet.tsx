@@ -119,7 +119,8 @@ export function NotificationsSheet({ offline, onClose, notify }: Props) {
                 religion, so we only do it if you agree. We don't store your name or email with it.
               </p>
               <p>
-                Each jama'ah is forgotten about a day after it starts. The rest is deleted when you turn this off, or after 90 days without opening the app.{' '}
+                Each jama'ah is forgotten about a day after it starts. The rest is deleted when you turn this off, or after 90 days without opening the app. Weekly backups are deleted after
+                about 4 weeks.{' '}
                 <a href="/privacy" target="_blank" rel="noopener" className="font-semibold text-link underline underline-offset-4">
                   Privacy policy
                 </a>
@@ -139,7 +140,7 @@ export function NotificationsSheet({ offline, onClose, notify }: Props) {
                 <p>
                   We'd tell you an hour before one is on, and if it changes, is cancelled or ends. For that we'd also store which regular jama'ahs this phone
                   follows. That shows a habit, such as where you pray every Friday, so we only do it if you agree. It's deleted when you unfollow them or
-                  turn this off.
+                  turn this off, and from weekly backups after about 4 weeks.
                 </p>
                 <button type="button" onClick={() => change({ follow: FOLLOW_DEFAULT })} disabled={busy || offline} className={PRIMARY}>
                   Agree and turn on
